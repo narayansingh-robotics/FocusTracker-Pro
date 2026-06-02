@@ -37,9 +37,9 @@ export function DashboardPage(): JSX.Element {
   const completionPercent = getCompletionPercent(tasks)
   const completedTasks = tasks.filter((t) => t.completed).length
   const focusScore = Math.min(
-  Math.round((focusHoursToday / dailyFocusGoal) * 100),
-  100
-)
+    Math.round((focusHoursToday / dailyFocusGoal) * 100),
+    100
+  )
 
   const englishScore = Math.round(
     (englishWords / 100) * 40 +
@@ -52,6 +52,35 @@ export function DashboardPage(): JSX.Element {
     englishScore * 0.3 +
     focusScore * 0.3
   )
+  let coachMessage = 'Keep building momentum today.'
+
+  const coachTasks: string[] = []
+
+  if (completionPercent < 100) {
+    coachTasks.push('Complete remaining dashboard tasks')
+  }
+
+  if (focusScore < 100) {
+    coachTasks.push(`Reach ${dailyFocusGoal}h focus goal`)
+  }
+
+  if (englishScore < 60) {
+    coachTasks.push('Practice English for 30 minutes')
+  }
+
+  if (coachTasks.length === 0) {
+    coachTasks.push('Maintain your momentum and consistency')
+  }
+
+  if (completionPercent < 50) {
+    coachMessage = 'Focus on completing your pending tasks first.'
+  } else if (focusScore < 50) {
+    coachMessage = `Complete another focus session to reach your ${dailyFocusGoal}h goal.`
+  } else if (englishScore < 60) {
+    coachMessage = 'Spend 20 minutes improving your English skills.'
+  } else if (streak > 0) {
+    coachMessage = `Great job! Protect your ${streak}-day streak today.`
+  }
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <div>
@@ -143,25 +172,25 @@ export function DashboardPage(): JSX.Element {
         </GlassCard>
 
         <GlassCard hover>
-  <p className="text-xs uppercase tracking-wider text-white/50">
-    English Fluency
-  </p>
+          <p className="text-xs uppercase tracking-wider text-white/50">
+            English Fluency
+          </p>
 
-  <h3 className="mt-3 text-2xl font-bold text-white">
-    {englishScore}%
-  </h3>
+          <h3 className="mt-3 text-2xl font-bold text-white">
+            {englishScore}%
+          </h3>
 
-  <p className="mt-1 text-sm text-white/60">
-    {englishWords} words • {englishSpeaking} min • {englishReading} pages
-  </p>
+          <p className="mt-1 text-sm text-white/60">
+            {englishWords} words • {englishSpeaking} min • {englishReading} pages
+          </p>
 
-  <div className="mt-4 h-2 rounded-full bg-white/10">
-    <div
-      className="h-full rounded-full bg-gradient-to-r from-purple-500 to-blue-500"
-      style={{ width: `${Math.min(englishScore, 100)}%` }}
-    />
-  </div>
-</GlassCard>
+          <div className="mt-4 h-2 rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-purple-500 to-blue-500"
+              style={{ width: `${Math.min(englishScore, 100)}%` }}
+            />
+          </div>
+        </GlassCard>
         <GlassCard hover>
           <p className="text-xs uppercase tracking-wider text-white/50">
             Fitness
@@ -215,7 +244,7 @@ export function DashboardPage(): JSX.Element {
             </h3>
 
             <p className="mt-2 text-white/70">
-              Good morning, {userName}.
+              {coachMessage}
             </p>
 
             <p className="mt-2 text-sm text-white/50">
@@ -223,15 +252,14 @@ export function DashboardPage(): JSX.Element {
             </p>
 
             <ul className="mt-2 space-y-1 text-sm text-white/70">
-              <li>• Complete all dashboard tasks</li>
-              <li>• Reach {dailyFocusGoal}h focus goal</li>
-              <li>• Work on Robotics & AI</li>
-              <li>• Practice English for 30 minutes</li>
+              {coachTasks.map((task) => (
+                <li key={task}>• {task}</li>
+              ))}
             </ul>
 
             <div className="mt-4 rounded-xl bg-accent-blue/10 p-3">
               <p className="text-sm text-accent-blue">
-                Current Streak: {streak} days 🔥
+                Productivity Score: {productivityScore}/100
               </p>
             </div>
           </div>
