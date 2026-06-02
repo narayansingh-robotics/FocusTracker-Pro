@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useAppStore } from '@renderer/stores/appStore'
 import type { PomodoroSession } from '@renderer/stores/appStore'
 
 type TimerMode = 'focus' | 'break'
@@ -16,9 +17,8 @@ interface PomodoroState {
   switchMode: (mode: TimerMode) => void
 }
 
-const FOCUS_DURATION = 25 * 60
-const BREAK_DURATION = 5 * 60
-
+const FOCUS_DURATION = 10
+const BREAK_DURATION = 5
 let intervalId: ReturnType<typeof setInterval> | null = null
 
 export const usePomodoroStore = create<PomodoroState>((set, get) => ({
@@ -58,6 +58,15 @@ export const usePomodoroStore = create<PomodoroState>((set, get) => ({
         duration,
         completedAt: new Date().toISOString(),
         type: mode
+      }
+      if (mode === 'focus') {
+        const newTotalMinutes = totalFocusToday + duration
+
+        useAppStore
+          .getState()
+          .setFocusHoursToday(
+            Math.round((newTotalMinutes / 60) * 10) / 10
+          )
       }
       set({
         isRunning: false,

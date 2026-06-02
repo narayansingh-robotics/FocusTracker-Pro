@@ -41,6 +41,7 @@ interface AppState {
   setEnglishWords: (words: number) => void
   setEnglishSpeaking: (minutes: number) => void
   setEnglishReading: (pages: number) => void
+  setFocusHoursToday: (hours: number) => void
 
   setMission: (mission: string) => void
   addTask: (title: string) => void
@@ -104,7 +105,10 @@ export const useAppStore = create<AppState>()(
         set({ englishSpeaking: minutes }),
 
       setEnglishReading: (pages) =>
-        set({ englishReading: pages })
+        set({ englishReading: pages }),
+
+      setFocusHoursToday: (hours) =>
+        set({ focusHoursToday: hours })
     }),
     {
       name: 'focustracker-pro-v1',
