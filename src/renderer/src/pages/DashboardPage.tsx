@@ -11,6 +11,7 @@ import {
   useAppStore,
   getGreeting,
   getCompletionPercent,
+  getMissionLegendDistance,
   calculateCGPA,
   type Task
 } from '@renderer/stores/appStore'
@@ -45,7 +46,6 @@ export function DashboardPage(): JSX.Element {
     goals,
     addTask
   } = useAppStore()
-  const totalSessions = usePomodoroStore((state) => state.sessions.filter((s) => s.type === 'focus').length)
   const pomodoroStart = usePomodoroStore((s) => s.start)
   const greeting = getGreeting()
   const completionPercent = getCompletionPercent(tasks)
@@ -118,6 +118,27 @@ export function DashboardPage(): JSX.Element {
     roboticsScore * 0.15 +
     cgpaScore * 0.15
   )
+
+  const weeklyTrendLabel =
+    currentStreak >= 7
+      ? 'Peak streak momentum'
+      : focusScore >= 90
+        ? 'Strong weekly consistency'
+        : taskScore >= 80
+          ? 'Task completion is improving'
+          : 'Keep building momentum this week'
+
+  const motivationLines = [
+    getMissionLegendDistance(productivityScore),
+    focusScore < 100
+      ? 'Complete one Pomodoro session to improve your score'
+      : completedTasks < tasks.length
+        ? 'Finish a task to keep your score moving'
+        : 'Great consistency this week',
+    currentStreak >= 5
+      ? `Strong streak: ${currentStreak} days in a row`
+      : 'Maintain your streak to lock in momentum'
+  ]
 
   const missionStatus =
     missionProbability < 40
@@ -216,63 +237,91 @@ export function DashboardPage(): JSX.Element {
           subtitle={mission || 'Set up your mission to get started.'}
         />
 
-        <div className="grid gap-4 mt-4 sm:grid-cols-2 xl:grid-cols-6">
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">Focus Hours Today</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{focusHoursToday}h</h3>
+        <div className="space-y-6">
+          <GlassCard hover className="relative overflow-hidden rounded-[32px] border border-white/10 bg-white/10">
+            <div className="absolute -right-32 top-6 h-56 w-56 rounded-full bg-accent-blue/10 blur-3xl" />
+            <div className="absolute -left-24 -bottom-16 h-72 w-72 rounded-full bg-accent-purple/10 blur-3xl" />
+            <div className="grid gap-6 xl:grid-cols-[1.55fr_0.95fr]">
+              <div className="space-y-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.35em] text-white/50">Productivity Command Center</p>
+                    <h1 className="mt-3 text-5xl font-semibold text-white">{productivityScore}</h1>
+                    <p className="mt-3 max-w-2xl text-sm leading-6 text-white/60">Your productivity score combines focus, completed tasks, English progress, robotics growth, and CGPA momentum into one premium snapshot.</p>
+                  </div>
+                  <div className="rounded-3xl border border-white/10 bg-white/5 px-5 py-4 text-right">
+                    <p className="text-xs uppercase tracking-[0.35em] text-white/50">Rank</p>
+                    <p className="mt-3 text-2xl font-semibold text-white">{rank}</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-3xl bg-white/5 p-4">
+                    <p className="text-xs uppercase tracking-[0.3em] text-white/50">Weekly Trend</p>
+                    <p className="mt-3 text-lg font-semibold text-white">{weeklyTrendLabel}</p>
+                  </div>
+                  <div className="rounded-3xl bg-white/5 p-4">
+                    <p className="text-xs uppercase tracking-[0.3em] text-white/50">Mission Probability</p>
+                    <p className="mt-3 text-lg font-semibold text-white">{missionProbability}%</p>
+                    <p className="mt-2 text-xs text-white/50">{missionStatus}</p>
+                  </div>
+                  <div className="rounded-3xl bg-white/5 p-4">
+                    <p className="text-xs uppercase tracking-[0.3em] text-white/50">Harnessed Focus</p>
+                    <p className="mt-3 text-lg font-semibold text-white">{focusHoursToday}h</p>
+                    <p className="mt-2 text-xs text-white/50">{focusScore}% of daily goal</p>
+                  </div>
+                </div>
+
+                <div className="rounded-[28px] bg-white/5 p-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.3em] text-white/50">Progress Bar</p>
+                      <p className="mt-2 text-sm text-white/70">Your current productivity score against Mission Legend.</p>
+                    </div>
+                    <p className="text-xl font-semibold text-white">{productivityScore}%</p>
+                  </div>
+                  <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple" style={{ width: `${productivityScore}%` }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center">
+                <ProgressRing
+                  value={productivityScore}
+                  label={`${productivityScore}%`}
+                  sublabel="Overall"
+                  size={180}
+                />
+              </div>
+            </div>
           </GlassCard>
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">Today's Sessions</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{totalSessions}</h3>
-          </GlassCard>
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">Current Streak</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{currentStreak}d</h3>
-          </GlassCard>
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">English Score</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{englishScore}%</h3>
-          </GlassCard>
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">Robotics Progress</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{roboticsScore}%</h3>
-          </GlassCard>
-          <GlassCard hover>
-            <p className="text-xs uppercase tracking-wider text-white/50">Mission Probability</p>
-            <h3 className="mt-3 text-2xl font-bold text-white">{missionProbability}%</h3>
-            <p className="mt-2 text-xs text-white/60">{missionStatus}</p>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <StatCard label="Focus Hours" value={focusHoursToday} suffix="h" accent="from-accent-blue/20 to-accent-teal/20" delay={0.05} />
+            <StatCard label="Tasks Done" value={completedTasks} suffix={`/${tasks.length}`} accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
+            <StatCard label="Current CGPA" value={activeCGPA.toFixed(2)} accent="from-accent-purple/20 to-accent-pink/20" delay={0.15} />
+            <StatCard label="English Progress" value={englishScore} suffix="%" accent="from-accent-amber/20 to-accent-yellow/20" delay={0.2} />
+            <StatCard label="Robotics Progress" value={roboticsScore} suffix="%" accent="from-accent-orange/20 to-accent-pink/20" delay={0.25} />
+          </div>
+
+          <GlassCard hover className="rounded-[32px] border border-white/10 bg-white/10">
+            <div className="grid gap-6 lg:grid-cols-[1fr_1.45fr]">
+              <div className="rounded-3xl bg-white/5 p-6">
+                <p className="text-xs uppercase tracking-[0.35em] text-white/50">Smart Motivation</p>
+                <h2 className="mt-4 text-2xl font-semibold text-white">Stay just ahead of your next milestone</h2>
+                <p className="mt-3 text-sm leading-6 text-white/60">Actionable motivation based on your current streak, score, and focus rhythm.</p>
+              </div>
+              <div className="grid gap-4">
+                {motivationLines.map((line, index) => (
+                  <div key={index} className="rounded-3xl border border-white/10 bg-white/5 p-4">
+                    <p className="text-sm font-medium text-white">{line}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </GlassCard>
         </div>
-
-        <GlassCard hover>
-          <div className="flex items-center justify-between">
-
-            <div>
-              <p className="text-sm text-white/50">
-                Productivity Score
-              </p>
-
-              <h2 className="mt-2 text-4xl font-bold text-white">
-                {productivityScore}
-              </h2>
-
-              <p className="mt-1 text-white/60">
-                Based on focus, task, English, robotics, and CGPA progress
-              </p>
-              <p className="mt-2 text-sm font-semibold text-accent-blue">
-                Rank: {rank}
-              </p>
-            </div>
-
-            <ProgressRing
-              value={productivityScore}
-              label={`${productivityScore}%`}
-              sublabel="Overall"
-              size={120}
-            />
-
-          </div>
-        </GlassCard>
 
         <div className="grid gap-4 lg:grid-cols-3">
           {achievements.slice(0, 3).map((achievement) => (
@@ -304,7 +353,7 @@ export function DashboardPage(): JSX.Element {
         <div className="absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-accent-purple/10 blur-3xl" />
         <div className="relative flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-accent-blue">Productivity OS v3.0</p>
+            <p className="text-sm font-medium text-accent-blue">Productivity OS V5.0</p>
             <h2 className="mt-2 text-2xl font-bold text-white">
               {currentStreak > 0 ? (
                 <>You're on a <span className="gradient-text">{currentStreak}-day streak</span></>

@@ -8,20 +8,44 @@ import { useAppStore, type Goal } from '@renderer/stores/appStore'
 
 const goalTypes = [
     'Academic',
+    'Career',
+    'Fitness',
+    'Personal Development',
+    'Financial',
     'CGPA',
     'English',
     'Robotics',
-    'Fitness',
     'Personal'
 ] as const
 
 const formatCountdown = (deadline: string): string => {
     const due = new Date(deadline)
+    if (Number.isNaN(due.getTime())) return 'No deadline'
     const now = new Date()
     const diffMs = due.getTime() - now.getTime()
     if (diffMs <= 0) return 'Due today'
     const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
     return `${days} day${days === 1 ? '' : 's'} left`
+}
+
+const getGoalStatus = (goal: Goal) => {
+    const deadline = new Date(goal.deadline)
+    const hasDeadline = !Number.isNaN(deadline.getTime())
+    const daysLeft = hasDeadline ? Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null
+
+    if (goal.completed) {
+        return { label: 'Completed', className: 'bg-accent-green/15 text-accent-green' }
+    }
+
+    if (goal.progress <= 0) {
+        return { label: 'Not Started', className: 'bg-white/10 text-white/60' }
+    }
+
+    if (hasDeadline && daysLeft !== null && daysLeft <= 3) {
+        return { label: 'At Risk', className: 'bg-accent-orange/15 text-accent-orange' }
+    }
+
+    return { label: 'In Progress', className: 'bg-accent-blue/15 text-accent-blue' }
 }
 
 export function GoalsPage(): JSX.Element {
@@ -43,6 +67,11 @@ export function GoalsPage(): JSX.Element {
 
     const activeGoals = goals.filter((goal) => !goal.completed)
     const completedGoals = goals.filter((goal) => goal.completed)
+    const overdueGoals = activeGoals.filter((goal) => {
+        const deadline = new Date(goal.deadline)
+        return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now()
+    })
+    const completionRate = goals.length > 0 ? Math.round((completedGoals.length / goals.length) * 100) : 0
     const nextDeadline = useMemo(() => {
         const upcoming = activeGoals
             .map((goal) => ({ goal, date: new Date(goal.deadline) }))
@@ -107,22 +136,25 @@ export function GoalsPage(): JSX.Element {
         <div className="mx-auto max-w-7xl space-y-8">
             <PageHeader title="Goals" subtitle="Plan milestones, track progress, and finish strong." />
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 lg:grid-cols-4">
                 <StatCard label="Active Goals" value={activeGoals.length} accent="from-accent-blue/20 to-accent-teal/20" />
-                <StatCard label="Completed" value={completedGoals.length} accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-                <GlassCard className="rounded-3xl bg-white/[0.05] p-6">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs uppercase tracking-widest text-white/50">Next Deadline</p>
-                            <p className="mt-2 text-2xl font-semibold text-white">{nextDeadline?.deadline ?? 'None set'}</p>
-                        </div>
-                        <button onClick={openNewGoal} className="btn-primary px-4 py-2 text-sm">New Goal</button>
-                    </div>
-                    {nextDeadline && (
-                        <p className="mt-4 text-sm text-white/60">{formatCountdown(nextDeadline.deadline)}</p>
-                    )}
-                </GlassCard>
+                <StatCard label="Completed Goals" value={completedGoals.length} accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
+                <StatCard label="Overdue Goals" value={overdueGoals.length} accent="from-accent-orange/20 to-accent-pink/20" delay={0.2} />
+                <StatCard label="Completion Rate" value={completionRate} suffix="%" accent="from-accent-purple/20 to-accent-blue/20" delay={0.3} />
             </div>
+
+            <GlassCard className="rounded-3xl bg-white/[0.05] p-6">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                    <div>
+                        <p className="text-xs uppercase tracking-widest text-white/50">Next Deadline</p>
+                        <p className="mt-2 text-2xl font-semibold text-white">{nextDeadline?.deadline ?? 'None set'}</p>
+                    </div>
+                    <button onClick={openNewGoal} className="btn-primary px-4 py-2 text-sm">New Goal</button>
+                </div>
+                {nextDeadline && (
+                    <p className="mt-4 text-sm text-white/60">{formatCountdown(nextDeadline.deadline)}</p>
+                )}
+            </GlassCard>
 
             <div className="grid gap-6 xl:grid-cols-3">
                 <GlassCard className="xl:col-span-2">
@@ -145,18 +177,30 @@ export function GoalsPage(): JSX.Element {
                                 return (
                                     <motion.div
                                         key={goal.id}
-                                        className="rounded-3xl border border-white/10 bg-white/5 p-4"
+                                        className="rounded-3xl border border-white/10 bg-white/5 p-5"
                                         initial={{ opacity: 0, y: 16 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{ duration: 0.25 }}
                                     >
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div>
-                                                <p className="text-xs uppercase tracking-widest text-white/50">{goal.type} Goal</p>
-                                                <h3 className="mt-2 text-xl font-semibold text-white">{goal.title}</h3>
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                            <div className="space-y-3">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs uppercase tracking-widest text-white/50">{goal.type}</span>
+                                                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getGoalStatus(goal).className}`}>{getGoalStatus(goal).label}</span>
+                                                </div>
+                                                <h3 className="text-xl font-semibold text-white">{goal.title}</h3>
+                                                <p className="text-sm text-white/60">{goal.description}</p>
                                             </div>
-                                            <div className="space-y-2 text-right text-sm">
-                                                <span className="block text-white/60">{formatCountdown(goal.deadline)}</span>
+
+                                            <div className="space-y-3 text-right text-sm text-white/60">
+                                                <div>
+                                                    <p className="text-xs uppercase tracking-widest text-white/50">Deadline</p>
+                                                    <p className="mt-1 text-sm text-white">{goal.deadline || 'No deadline'}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs uppercase tracking-widest text-white/50">Remaining</p>
+                                                    <p className="mt-1 text-sm text-white">{formatCountdown(goal.deadline)}</p>
+                                                </div>
                                                 <button
                                                     type="button"
                                                     onClick={() => openEditGoal(goal)}
@@ -167,21 +211,16 @@ export function GoalsPage(): JSX.Element {
                                             </div>
                                         </div>
 
-                                        <p className="mt-3 text-sm text-white/60">{goal.description}</p>
-
-                                        <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10">
+                                        <div className="mt-5 h-3 overflow-hidden rounded-full bg-white/10">
                                             <div className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple" style={{ width: `${Math.min(completion, 100)}%` }} />
                                         </div>
-                                        <div className="mt-3 flex items-center justify-between text-sm text-white/60">
-                                            <div className="flex items-center gap-2">
-                                                <span>{completion}% complete</span>
-                                                <div className="flex gap-1">
-                                                    {completion >= 25 && <span className="text-xs text-white/60">●25</span>}
-                                                    {completion >= 50 && <span className="text-xs text-white/60">●50</span>}
-                                                    {completion >= 75 && <span className="text-xs text-white/60">●75</span>}
-                                                    {completion >= 100 && <span className="text-xs text-accent-green">●100</span>}
-                                                </div>
-                                            </div>
+
+                                        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-sm text-white/60">
+                                            <span>{completion}% complete</span>
+                                            <span>{goal.progress}/{goal.target} progress</span>
+                                        </div>
+
+                                        <div className="mt-4 flex items-center justify-between text-sm text-white/60">
                                             <button
                                                 type="button"
                                                 onClick={() => deleteGoal(goal.id)}

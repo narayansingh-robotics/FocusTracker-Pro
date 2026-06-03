@@ -27,8 +27,8 @@ export function Layout(): JSX.Element {
               P
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-white">Productivity OS</h1>
-              <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">v4.0</p>
+              <h1 className="text-sm font-bold tracking-tight text-white">FocusTracker Pro</h1>
+              <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">Productivity OS V5.0</p>
             </div>
           </div>
         </div>

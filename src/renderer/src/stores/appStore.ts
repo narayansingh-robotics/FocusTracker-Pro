@@ -26,7 +26,7 @@ export interface Goal {
   id: number
   title: string
   description: string
-  type: 'Academic' | 'CGPA' | 'English' | 'Robotics' | 'Fitness' | 'Personal'
+  type: 'Academic' | 'Career' | 'Fitness' | 'Financial' | 'Personal Development' | 'CGPA' | 'English' | 'Robotics' | 'Personal'
   target: number
   progress: number
   deadline: string
@@ -218,12 +218,14 @@ function buildAchievements(state: AppState): Achievement[] {
     (Math.min(state.vocabularyWords, 100) + Math.min((state.speakingMinutes / 60) * 100, 100) + Math.min((state.readingPages / 30) * 100, 100)) / 3
   )
   const roboticsScore = state.roboticsGoalHours > 0 ? Math.round(Math.min((state.roboticsHours / state.roboticsGoalHours) * 100, 100)) : 0
+  const goalScore = calculateGoalScore(state.goals)
   const productivityScore = Math.round(
-    focusScore * 0.25 +
-    taskScore * 0.25 +
-    englishScore * 0.2 +
-    roboticsScore * 0.15 +
-    cgpaScore * 0.15
+    (focusScore * 0.25 +
+      taskScore * 0.25 +
+      englishScore * 0.2 +
+      roboticsScore * 0.15 +
+      cgpaScore * 0.15 +
+      goalScore * 0.1) / 1.1
   )
 
   return [
@@ -637,6 +639,39 @@ export function calculateCGPA(subjects: Subject[]): number {
   const totalCredits = subjects.reduce((sum, s) => sum + s.credits, 0)
   const weightedSum = subjects.reduce((sum, s) => sum + s.grade * s.credits, 0)
   return totalCredits > 0 ? Math.round((weightedSum / totalCredits) * 100) / 100 : 0
+}
+
+export function calculateGoalScore(goals: Goal[]): number {
+  if (goals.length === 0) return 0
+
+  const now = Date.now()
+  const contributions = goals.map((goal) => {
+    if (goal.completed) return 1
+
+    const targetValue = Math.max(goal.target, 1)
+    const completionRatio = Math.max(0, Math.min(goal.progress / targetValue, 1))
+    const deadline = new Date(goal.deadline)
+    const isValidDeadline = !Number.isNaN(deadline.getTime())
+    const daysLeft = isValidDeadline ? Math.ceil((deadline.getTime() - now) / (1000 * 60 * 60 * 24)) : null
+
+    const overduePenalty = typeof daysLeft === 'number' && daysLeft < 0
+      ? Math.min(0.25, Math.abs(daysLeft) * 0.05)
+      : 0
+
+    return Math.max(0, completionRatio - overduePenalty)
+  })
+
+  const score = (contributions.reduce((sum, value) => sum + value, 0) / goals.length) * 100
+  return Math.round(score)
+}
+
+export function getMissionLegendDistance(productivityScore: number): string {
+  if (productivityScore >= 96) {
+    return 'Mission Legend Achieved'
+  }
+
+  const distance = 96 - productivityScore
+  return `${distance} point${distance === 1 ? '' : 's'} away from Mission Legend`
 }
 
 export function getCompletionPercent(tasks: Task[]): number {
