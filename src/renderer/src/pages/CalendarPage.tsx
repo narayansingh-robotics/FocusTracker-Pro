@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
-import { StatCard } from '@renderer/components/ui/StatCard'
-import { EmptyState } from '@renderer/components/ui/EmptyState'
-import { generateCalendarDays, type Event } from '@renderer/stores/appStore'
-import { useAppStore } from '@renderer/stores/appStore'
+import { generateCalendarDays, type Event, useAppStore } from '@renderer/stores/appStore'
+import { AlertTriangle, Calendar as CalendarIcon, CheckCircle, Clock } from 'lucide-react'
+import { ResetButton, SectionCard, StatCardPro, EmptyStateCard } from '@renderer/components/ui/PremiumComponents'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const categories = ['Study', 'English', 'Robotics', 'Fitness', 'Personal'] as const
+const categories = ['Study', 'English', 'Robotics', 'Fitness', 'Personal', 'Exam'] as const
+
+const categoryColors: Record<string, string> = {
+  Study: 'bg-blue-500',
+  English: 'bg-purple-500',
+  Robotics: 'bg-orange-500',
+  Fitness: 'bg-green-500',
+  Personal: 'bg-gray-500',
+  Exam: 'bg-red-500'
+}
 
 const getDateKey = (date: Date): string => date.toISOString().slice(0, 10)
 
@@ -27,6 +34,7 @@ export function CalendarPage(): JSX.Element {
     goalId: undefined
   })
   const [previewLink, setPreviewLink] = useState<{ taskId?: number; goalId?: number } | null>(null)
+  const [showResetModal, setShowResetModal] = useState(false)
 
   const events = useAppStore((state) => state.events)
   const tasks = useAppStore((state) => state.tasks)
@@ -34,6 +42,7 @@ export function CalendarPage(): JSX.Element {
   const addEvent = useAppStore((state) => state.addEvent)
   const updateEvent = useAppStore((state) => state.updateEvent)
   const deleteEvent = useAppStore((state) => state.deleteEvent)
+  const resetCalendar = useAppStore((state) => state.resetCalendar)
 
   const year = currentMonth.getFullYear()
   const monthIndex = currentMonth.getMonth()
@@ -140,18 +149,26 @@ export function CalendarPage(): JSX.Element {
     setCurrentMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
   }
 
+  const handleResetCalendar = () => {
+    resetCalendar()
+    setShowResetModal(false)
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <PageHeader title="Calendar" subtitle="Plan your month, link tasks and events, and track every deadline." />
+      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+        <PageHeader title="Calendar" subtitle="Plan your month, link tasks and events, and track every deadline." />
+        <ResetButton onClick={() => setShowResetModal(true)} />
+      </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <StatCard label="Upcoming Events" value={upcomingEvents.length} accent="from-accent-blue/20 to-accent-teal/20" />
-        <StatCard label="Today" value={selectedTasks.length} suffix="tasks" accent="from-accent-purple/20 to-accent-blue/20" delay={0.1} />
-        <StatCard label="Active Days" value={new Set(events.map((event) => event.date)).size} suffix="days" accent="from-accent-green/20 to-accent-teal/20" delay={0.2} />
+        <StatCardPro label="Upcoming Events" value={upcomingEvents.length} icon={CalendarIcon} colorClass="text-blue-500" />
+        <StatCardPro label="Today" value={selectedTasks.length} suffix="tasks" icon={CheckCircle} colorClass="text-purple-500" />
+        <StatCardPro label="Active Days" value={new Set(events.map((event) => event.date)).size} suffix="days" icon={Clock} colorClass="text-green-500" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard className="lg:col-span-2">
+        <SectionCard className="lg:col-span-2">
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-lg font-semibold text-white">{monthLabel}</h3>
@@ -173,7 +190,6 @@ export function CalendarPage(): JSX.Element {
           <div className="grid grid-cols-7 gap-1">
             {days.map((day, i) => {
               const dateKey = day.isCurrentMonth ? new Date(year, monthIndex, day.date).toISOString().slice(0, 10) : ''
-              const hasEvent = events.some((event) => event.date === dateKey)
               const hasTask = tasks.some((task) => task.dueDate === dateKey)
               const hasGoal = goals.some((goal) => goal.deadline === dateKey)
               const selected = selectedDate === dateKey
@@ -192,23 +208,19 @@ export function CalendarPage(): JSX.Element {
                 >
                   <span className={`font-medium ${day.isToday ? 'text-accent-blue' : 'text-white/70'}`}>{day.isCurrentMonth ? day.date : ''}</span>
                   <div className="absolute -bottom-3 flex gap-1">
-                    {hasEvent && day.isCurrentMonth && (
-                      <span className="h-2 w-2 rounded-full bg-accent-green" />
-                    )}
-                    {hasTask && day.isCurrentMonth && (
-                      <span className="h-2 w-2 rounded-full bg-accent-yellow-400" />
-                    )}
-                    {hasGoal && day.isCurrentMonth && (
-                      <span className="h-2 w-2 rounded-full bg-accent-pink" />
-                    )}
+                    {events.filter(e => e.date === dateKey).slice(0, 3).map((e, idx) => (
+                      <span key={idx} className={`h-1.5 w-1.5 rounded-full ${categoryColors[e.category] || 'bg-white/50'}`} />
+                    ))}
+                    {hasTask && day.isCurrentMonth && <span className="h-1.5 w-1.5 rounded-full bg-yellow-400" />}
+                    {hasGoal && day.isCurrentMonth && <span className="h-1.5 w-1.5 rounded-full bg-pink-500" />}
                   </div>
                 </button>
               )
             })}
           </div>
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard>
+        <SectionCard>
           <div className="mb-4 flex items-center justify-between">
             <div>
               <p className="text-sm uppercase tracking-widest text-white/50">Selected Day</p>
@@ -219,7 +231,7 @@ export function CalendarPage(): JSX.Element {
 
           <div className="space-y-4">
             {selectedEvents.length === 0 ? (
-              <EmptyState
+              <EmptyStateCard
                 icon="🗓"
                 title="No events on this day"
                 description="Click Add Event to schedule work, study, fitness, or personal priorities."
@@ -235,7 +247,10 @@ export function CalendarPage(): JSX.Element {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs uppercase tracking-widest text-white/50">{event.category}</p>
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${categoryColors[event.category] || 'bg-white/50'}`} />
+                        <p className="text-xs uppercase tracking-widest text-white/50">{event.category}</p>
+                      </div>
                       <h4 className="mt-2 text-lg font-semibold text-white">{event.title}</h4>
                     </div>
                     <button
@@ -337,7 +352,7 @@ export function CalendarPage(): JSX.Element {
               </div>
             )}
           </div>
-        </GlassCard>
+        </SectionCard>
       </div>
 
       {isModalOpen && (
@@ -456,6 +471,23 @@ export function CalendarPage(): JSX.Element {
               <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={handleSaveEvent} disabled={!isEventValid}>
                 Save Event
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Universal Reset Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500">
+              <AlertTriangle size={32} />
+            </div>
+            <h3 className="mb-2 text-center text-xl font-bold text-white">Reset Calendar Data?</h3>
+            <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset all calendar events? This action cannot be undone.</p>
+            <div className="flex gap-4">
+              <button onClick={() => setShowResetModal(false)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+              <button onClick={handleResetCalendar} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
             </div>
           </div>
         </div>

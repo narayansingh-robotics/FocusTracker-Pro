@@ -2,29 +2,13 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { GlassCard } from '@renderer/components/ui/GlassCard'
-import { PageHeader } from '@renderer/components/ui/PageHeader'
 import { StatCard } from '@renderer/components/ui/StatCard'
-import { ProgressRing } from '@renderer/components/ui/ProgressRing'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
+import { PageHeader } from '@renderer/components/ui/PageHeader'
+import { ProgressRing } from '@renderer/components/ui/ProgressRing'
+import { useAppStore, getGreeting, calculateCGPA, calculateGoalScore, getCompletionPercent, getMissionLegendDistance, type Task } from '@renderer/stores/appStore'
 import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
-import {
-  useAppStore,
-  getGreeting,
-  getCompletionPercent,
-  getMissionLegendDistance,
-  calculateCGPA,
-  calculateGoalScore,
-  type Task
-} from '@renderer/stores/appStore'
-import {
-  generateDailyInsight,
-  generateWeeklyInsight,
-  generateAchievementHighlight,
-  generateImprovementOpportunity,
-  generateMissionRecommendation
-} from '@renderer/lib/aiCoach'
-
-// quickActions removed — using explicit action handlers in UI
+import { getTopRecommendation, getStrongestArea, getWeakestArea, getMissionPrediction, getProductivityCommentary } from '@renderer/lib/aiCoach'
 
 const priorityColors = {
   high: 'bg-accent-pink/20 text-accent-pink',
@@ -213,7 +197,7 @@ export function DashboardPage(): JSX.Element {
     cgpaScore,
     goals,
     currentStreak,
-    tasks.length,
+    tasks,
     completedTasks,
     overdueGoalsCount,
     atRiskGoalsCount,
@@ -223,14 +207,23 @@ export function DashboardPage(): JSX.Element {
     activeCGPA
   ])
 
-  const [dailyInsight, weeklyInsight, achievementHighlight, improvementOpportunity, missionRecommendation] = useMemo(
-    () => [
-      generateDailyInsight(aiCoachSignals),
-      generateWeeklyInsight(aiCoachSignals),
-      generateAchievementHighlight(aiCoachSignals),
-      generateImprovementOpportunity(aiCoachSignals),
-      generateMissionRecommendation(aiCoachSignals)
-    ],
+  const aiCoachData = useMemo(
+    () => {
+      const top = getTopRecommendation(aiCoachSignals)
+      const strong = getStrongestArea(aiCoachSignals)
+      const weak = getWeakestArea(aiCoachSignals)
+      const pred = getMissionPrediction(aiCoachSignals)
+      const comm = getProductivityCommentary(aiCoachSignals)
+      return {
+        insights: [
+          top,
+          { title: 'Strongest Area', message: strong, priority: 'low' as const },
+          { title: 'Area to Improve', message: weak, priority: 'medium' as const },
+          { title: 'Productivity Status', message: comm, priority: 'low' as const }
+        ],
+        missionRecommendation: { title: 'Mission Prediction', message: pred }
+      }
+    },
     [aiCoachSignals]
   )
 
@@ -718,7 +711,7 @@ export function DashboardPage(): JSX.Element {
             <p className="mt-2 text-white/70">Personalized recommendations based on your productivity, goals, and momentum.</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {[dailyInsight, weeklyInsight, achievementHighlight, improvementOpportunity].map((insight) => (
+              {aiCoachData.insights.map((insight) => (
                 <div key={insight.title} className="rounded-3xl border border-white/10 bg-white/5 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs uppercase tracking-[0.35em] text-white/50">{insight.priority}</p>
@@ -734,8 +727,8 @@ export function DashboardPage(): JSX.Element {
 
             <div className="mt-5 rounded-3xl border border-white/10 bg-white/5 p-4">
               <p className="text-xs uppercase tracking-[0.35em] text-white/50">Mission Recommendation</p>
-              <p className="mt-3 text-sm font-semibold text-white">{missionRecommendation.title}</p>
-              <p className="mt-2 text-sm text-white/60">{missionRecommendation.message}</p>
+              <p className="mt-3 text-sm font-semibold text-white">{aiCoachData.missionRecommendation.title}</p>
+              <p className="mt-2 text-sm text-white/60">{aiCoachData.missionRecommendation.message}</p>
             </div>
           </div>
         </div>

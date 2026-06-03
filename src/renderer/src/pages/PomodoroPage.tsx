@@ -1,14 +1,12 @@
 import { motion } from 'framer-motion'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
-import { StatCard } from '@renderer/components/ui/StatCard'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
 import { usePomodoroStore, formatTimer } from '@renderer/stores/pomodoroStore'
-import { useAppStore } from '@renderer/stores/appStore'
 import { useState } from 'react'
+import { SectionCard, StatCardPro, ResetButton } from '@renderer/components/ui/PremiumComponents'
+import { AlertTriangle, Clock, Target } from 'lucide-react'
 
 export function PomodoroPage(): JSX.Element {
-  const { dailyFocusGoal } = useAppStore()
   const {
     mode,
     secondsLeft,
@@ -21,21 +19,25 @@ export function PomodoroPage(): JSX.Element {
     start,
     pause,
     reset,
-    switchMode
+    switchMode,
+    resetPomodoroData
   } = usePomodoroStore()
   const [focusInput, setFocusInput] = useState(focusDuration)
   const [breakInput, setBreakInput] = useState(breakDuration)
-  const dailyGoalMinutes = dailyFocusGoal * 60
+  const [showResetModal, setShowResetModal] = useState(false)
   const progress = mode === 'focus'
     ? ((focusDuration * 60 - secondsLeft) / (focusDuration * 60)) * 100
     : ((breakDuration * 60 - secondsLeft) / (breakDuration * 60)) * 100
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <PageHeader title="Pomodoro Center" subtitle="25-minute focus sessions with 5-minute breaks." />
+      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+        <PageHeader title="Pomodoro Center" subtitle="25-minute focus sessions with 5-minute breaks." />
+        <ResetButton onClick={() => setShowResetModal(true)} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard className="lg:col-span-2 flex flex-col items-center py-10">
+        <SectionCard className="lg:col-span-2 flex flex-col items-center py-10">
           <div className="mb-6 flex gap-2">
             {(['focus', 'break'] as const).map((m) => (
               <button
@@ -85,25 +87,21 @@ export function PomodoroPage(): JSX.Element {
             )}
             <button type="button" className="btn-ghost" onClick={reset}>Reset</button>
           </div>
-        </GlassCard>
+        </SectionCard>
 
         <div className="space-y-4">
-          <StatCard label="Focus Today" value={totalFocusToday} suffix="min" trend={`Goal: ${dailyGoalMinutes}m`} accent="from-accent-blue/20 to-accent-purple/20" />
-          <StatCard label="Sessions" value={sessions.length} suffix="today" accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-          <GlassCard>
-            <h3 className="mb-3 text-sm font-semibold text-white/70">How it works</h3>
+          <StatCardPro label="Focus Today" value={totalFocusToday} suffix="min" icon={Clock} colorClass="text-blue-500" />
+          <StatCardPro label="Sessions" value={sessions.length} suffix="today" icon={Target} colorClass="text-green-500" />
+          <SectionCard title={<span className="text-sm font-semibold text-white/70">How it works</span>}>
             <div className="space-y-2 text-xs text-white/40">
               <p>🍅 25 min focused work</p>
               <p>☕ 5 min short break</p>
               <p>🔄 Repeat for deep focus</p>
             </div>
-          </GlassCard>
+          </SectionCard>
         </div>
       </div>
-      <GlassCard>
-        <h3 className="mb-4 text-lg font-semibold text-white">
-          Timer Settings
-        </h3>
+      <SectionCard title="Timer Settings">
 
         <div className="grid gap-4 md:grid-cols-2">
           <div>
@@ -140,9 +138,8 @@ export function PomodoroPage(): JSX.Element {
         >
           Save Settings
         </button>
-      </GlassCard>
-      <GlassCard>
-        <h3 className="mb-4 text-lg font-semibold text-white">Session History</h3>
+      </SectionCard>
+      <SectionCard title="Session History">
         {sessions.length === 0 ? (
           <p className="py-8 text-center text-sm text-white/30">No sessions yet. Start your first pomodoro!</p>
         ) : (
@@ -169,7 +166,24 @@ export function PomodoroPage(): JSX.Element {
             ))}
           </div>
         )}
-      </GlassCard>
+      </SectionCard>
+
+      {/* Universal Reset Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500">
+              <AlertTriangle size={32} />
+            </div>
+            <h3 className="mb-2 text-center text-xl font-bold text-white">Reset Pomodoro Data?</h3>
+            <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset your pomodoro session history? This action cannot be undone.</p>
+            <div className="flex gap-4">
+              <button onClick={() => setShowResetModal(false)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+              <button onClick={() => { resetPomodoroData(); setShowResetModal(false); }} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

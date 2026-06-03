@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
-import { StatCard } from '@renderer/components/ui/StatCard'
-import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { useAppStore, type Goal } from '@renderer/stores/appStore'
+import { SectionCard, StatCardPro, EmptyStateCard, ResetButton } from '@renderer/components/ui/PremiumComponents'
+import { AlertTriangle, Target, CheckCircle, Clock, TrendingUp } from 'lucide-react'
 
 const goalTypes = [
     'Academic',
@@ -53,8 +52,10 @@ export function GoalsPage(): JSX.Element {
     const addGoal = useAppStore((state) => state.addGoal)
     const updateGoal = useAppStore((state) => state.updateGoal)
     const deleteGoal = useAppStore((state) => state.deleteGoal)
+    const resetGoals = useAppStore((state) => state.resetGoals)
 
     const [isModalOpen, setIsModalOpen] = useState(false)
+    const [showResetModal, setShowResetModal] = useState(false)
     const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
     const [formState, setFormState] = useState({
         title: '',
@@ -134,16 +135,19 @@ export function GoalsPage(): JSX.Element {
 
     return (
         <div className="mx-auto max-w-7xl space-y-8">
-            <PageHeader title="Goals" subtitle="Plan milestones, track progress, and finish strong." />
-
-            <div className="grid gap-4 lg:grid-cols-4">
-                <StatCard label="Active Goals" value={activeGoals.length} accent="from-accent-blue/20 to-accent-teal/20" />
-                <StatCard label="Completed Goals" value={completedGoals.length} accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-                <StatCard label="Overdue Goals" value={overdueGoals.length} accent="from-accent-orange/20 to-accent-pink/20" delay={0.2} />
-                <StatCard label="Completion Rate" value={completionRate} suffix="%" accent="from-accent-purple/20 to-accent-blue/20" delay={0.3} />
+            <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+                <PageHeader title="Goals" subtitle="Plan milestones, track progress, and finish strong." />
+                <ResetButton onClick={() => setShowResetModal(true)} />
             </div>
 
-            <GlassCard className="rounded-3xl bg-white/[0.05] p-6">
+            <div className="grid gap-4 lg:grid-cols-4">
+                <StatCardPro label="Active Goals" value={activeGoals.length} icon={Target} colorClass="text-blue-500" />
+                <StatCardPro label="Completed" value={completedGoals.length} icon={CheckCircle} colorClass="text-green-500" />
+                <StatCardPro label="Overdue" value={overdueGoals.length} icon={Clock} colorClass="text-orange-500" />
+                <StatCardPro label="Completion" value={completionRate} suffix="%" icon={TrendingUp} colorClass="text-purple-500" />
+            </div>
+
+            <SectionCard className="rounded-3xl bg-white/[0.05]">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div>
                         <p className="text-xs uppercase tracking-widest text-white/50">Next Deadline</p>
@@ -154,13 +158,12 @@ export function GoalsPage(): JSX.Element {
                 {nextDeadline && (
                     <p className="mt-4 text-sm text-white/60">{formatCountdown(nextDeadline.deadline)}</p>
                 )}
-            </GlassCard>
+            </SectionCard>
 
             <div className="grid gap-6 xl:grid-cols-3">
-                <GlassCard className="xl:col-span-2">
-                    <h3 className="mb-4 text-lg font-semibold text-white">Goal Breakdown</h3>
+                <SectionCard className="xl:col-span-2" title="Goal Breakdown">
                     {goals.length === 0 ? (
-                        <EmptyState
+                        <EmptyStateCard
                             icon="🎯"
                             title="No goals yet"
                             description="Create your first goal to connect tasks and calendar events into one aligned plan."
@@ -234,20 +237,18 @@ export function GoalsPage(): JSX.Element {
                             })}
                         </div>
                     )}
-                </GlassCard>
+                </SectionCard>
 
-                <GlassCard>
-                    <h3 className="mb-4 text-lg font-semibold text-white">Goal Insights</h3>
+                <SectionCard title="Goal Insights">
                     <div className="space-y-3 text-sm text-white/60">
                         <p>Finish goals ahead of deadline by focusing on top priorities.</p>
                         <p>Link tasks to goals to keep progress aligned across your daily plan.</p>
                         <p>Update progress regularly to keep advice from the AI planner accurate.</p>
                     </div>
-                </GlassCard>
+                </SectionCard>
             </div>
 
-            <GlassCard>
-                <h3 className="mb-4 text-lg font-semibold text-white">Quick Goal Actions</h3>
+            <SectionCard title="Quick Goal Actions">
                 <div className="grid gap-3 sm:grid-cols-3">
                     {goalTypes.map((type) => (
                         <button
@@ -272,7 +273,7 @@ export function GoalsPage(): JSX.Element {
                         </button>
                     ))}
                 </div>
-            </GlassCard>
+            </SectionCard>
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -367,6 +368,23 @@ export function GoalsPage(): JSX.Element {
                             >
                                 {editingGoal ? 'Save Goal' : 'Create Goal'}
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Universal Reset Modal */}
+            {showResetModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+                        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500">
+                            <AlertTriangle size={32} />
+                        </div>
+                        <h3 className="mb-2 text-center text-xl font-bold text-white">Reset Goals Data?</h3>
+                        <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset all your goals? This action cannot be undone.</p>
+                        <div className="flex gap-4">
+                            <button onClick={() => setShowResetModal(false)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+                            <button onClick={() => { resetGoals(); setShowResetModal(false); }} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
                         </div>
                     </div>
                 </div>

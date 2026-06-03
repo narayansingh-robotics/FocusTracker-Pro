@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import { useAppStore } from '@renderer/stores/appStore'
-import type { PomodoroSession } from '@renderer/stores/appStore'
+import { useAppStore, type PomodoroSession } from '@renderer/stores/appStore'
 
 type TimerMode = 'focus' | 'break'
 
@@ -20,6 +19,7 @@ interface PomodoroState {
   reset: () => void
   tick: () => void
   switchMode: (mode: TimerMode) => void
+  resetPomodoroData: () => void
 }
 
 const DEFAULT_FOCUS_DURATION = 25
@@ -81,11 +81,11 @@ export const usePomodoroStore = create<PomodoroState>((set, get) => ({
       if (mode === 'focus') {
         const newTotalMinutes = totalFocusToday + duration
 
-        useAppStore().setFocusHoursToday(
+        useAppStore.getState().setFocusHoursToday(
           Math.round((newTotalMinutes / 60) * 10) / 10
         )
         // apply focus session contribution to active goals
-        useAppStore().applyFocusToGoals(duration)
+        useAppStore.getState().applyFocusToGoals(duration)
       }
       set({
         isRunning: false,
@@ -113,6 +113,12 @@ export const usePomodoroStore = create<PomodoroState>((set, get) => ({
           ? get().focusDuration * 60
           : get().breakDuration * 60
     })
+  },
+
+  resetPomodoroData: () => {
+    if (intervalId) clearInterval(intervalId)
+    intervalId = null
+    set({ sessions: [], totalFocusToday: 0, isRunning: false, secondsLeft: get().focusDuration * 60, mode: 'focus' })
   }
 }))
 

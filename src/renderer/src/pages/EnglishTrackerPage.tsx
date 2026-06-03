@@ -1,13 +1,14 @@
+import { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
-import { StatCard } from '@renderer/components/ui/StatCard'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
-import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { EMPTY_ENGLISH_WEEKLY, useAppStore } from '@renderer/stores/appStore'
+import { SectionCard, StatCardPro, EmptyStateCard, ResetButton } from '@renderer/components/ui/PremiumComponents'
+import { AlertTriangle, BookOpen, Mic, Book } from 'lucide-react'
 
 
 export function EnglishTrackerPage(): JSX.Element {
+  const [showResetModal, setShowResetModal] = useState(false)
 
   const words = useAppStore((state) => state.vocabularyWords)
   const speaking = useAppStore((state) => state.speakingMinutes)
@@ -16,13 +17,17 @@ export function EnglishTrackerPage(): JSX.Element {
   const setWords = useAppStore((state) => state.setVocabularyWords)
   const setSpeaking = useAppStore((state) => state.setSpeakingMinutes)
   const setReading = useAppStore((state) => state.setReadingPages)
+  const resetEnglish = useAppStore((state) => state.resetEnglish)
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <PageHeader title="English Tracker" subtitle="Build vocabulary, speaking, and reading habits." />
+      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+        <PageHeader title="English Tracker" subtitle="Build vocabulary, speaking, and reading habits." />
+        <ResetButton onClick={() => setShowResetModal(true)} />
+      </div>
 
       <div className="grid grid-cols-3 gap-6">
-        <GlassCard className="flex flex-col items-center">
+        <SectionCard className="flex flex-col items-center">
           <ProgressRing
             value={words}
             max={100}
@@ -33,8 +38,8 @@ export function EnglishTrackerPage(): JSX.Element {
           <p className="mt-3 text-sm text-white/50">
             Vocabulary · {words} words learned
           </p>
-        </GlassCard>
-        <GlassCard className="flex flex-col items-center">
+        </SectionCard>
+        <SectionCard className="flex flex-col items-center">
           <ProgressRing
             value={speaking}
             max={60}
@@ -45,8 +50,8 @@ export function EnglishTrackerPage(): JSX.Element {
           <p className="mt-3 text-sm text-white/50">
             Speaking · {speaking} min logged
           </p>
-        </GlassCard>
-        <GlassCard className="flex flex-col items-center">
+        </SectionCard>
+        <SectionCard className="flex flex-col items-center">
           <ProgressRing
             value={reading}
             max={35}
@@ -57,12 +62,9 @@ export function EnglishTrackerPage(): JSX.Element {
           <p className="mt-3 text-sm text-white/50">
             Reading · {reading} pages logged
           </p>
-        </GlassCard>
+        </SectionCard>
       </div>
-      <GlassCard>
-        <h3 className="mb-4 text-lg font-semibold text-white">
-          Daily English Entry
-        </h3>
+      <SectionCard title="Daily English Entry">
 
         <div className="grid gap-4 md:grid-cols-3">
 
@@ -106,36 +108,29 @@ export function EnglishTrackerPage(): JSX.Element {
           </div>
 
         </div>
-      </GlassCard>
+      </SectionCard>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard
+        <StatCardPro
           label="Vocabulary"
           value={words}
-          suffix="%"
-          trend={`${words} words learned`}
-          accent="from-accent-blue/20 to-accent-purple/20"
+          icon={BookOpen} colorClass="text-blue-500"
         />
-        <StatCard
+        <StatCardPro
           label="Speaking"
           value={Math.round((speaking / 60) * 100)}
           suffix="%"
-          trend={`${speaking} min practiced`}
-          accent="from-accent-pink/20 to-accent-orange/20"
-          delay={0.1}
+          icon={Mic} colorClass="text-pink-500"
         />
-        <StatCard
+        <StatCardPro
           label="Reading"
           value={Math.round((reading / 35) * 100)}
           suffix="%"
-          trend={`${reading} pages read`}
-          accent="from-accent-green/20 to-accent-teal/20"
-          delay={0.2}
+          icon={Book} colorClass="text-green-500"
         />
       </div>
 
-      <GlassCard>
-        <h3 className="mb-4 text-lg font-semibold text-white">Weekly Progress</h3>
+      <SectionCard title="Weekly Progress">
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={EMPTY_ENGLISH_WEEKLY}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -148,18 +143,33 @@ export function EnglishTrackerPage(): JSX.Element {
             <Bar dataKey="reading" name="Reading (pages)" fill="#30D158" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
-      </GlassCard>
+      </SectionCard>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <GlassCard hover>
-          <h3 className="mb-3 text-sm font-semibold text-white/70">Recent Words</h3>
-          <EmptyState icon="📖" title="No words yet" description="Start learning vocabulary to build your word list." />
-        </GlassCard>
-        <GlassCard hover>
-          <h3 className="mb-3 text-sm font-semibold text-white/70">Reading Log</h3>
-          <EmptyState icon="📕" title="No reading logged" description="Log your reading sessions to track progress." />
-        </GlassCard>
+        <SectionCard title="Recent Words">
+          <EmptyStateCard icon="📖" title="No words yet" description="Start learning vocabulary to build your word list." />
+        </SectionCard>
+        <SectionCard title="Reading Log">
+          <EmptyStateCard icon="📕" title="No reading logged" description="Log your reading sessions to track progress." />
+        </SectionCard>
       </div>
+
+      {/* Universal Reset Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500">
+              <AlertTriangle size={32} />
+            </div>
+            <h3 className="mb-2 text-center text-xl font-bold text-white">Reset English Data?</h3>
+            <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset your English progress? This action cannot be undone.</p>
+            <div className="flex gap-4">
+              <button onClick={() => setShowResetModal(false)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+              <button onClick={() => { resetEnglish(); setShowResetModal(false); }} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
-import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { useAppStore, calculateCGPA, type Subject } from '@renderer/stores/appStore'
+import { SectionCard, EmptyStateCard, ResetButton } from '@renderer/components/ui/PremiumComponents'
+import { AlertTriangle, BookOpen, GraduationCap, Target, TrendingUp } from 'lucide-react'
 
 export function CGPAPage(): JSX.Element {
-  const { cgpaGoal, currentCGPA, setCurrentCGPA, setCgpaGoal, subjects, addSubject, currentStreak } = useAppStore()
+  const { cgpaGoal, currentCGPA, setCurrentCGPA, setCgpaGoal, subjects, addSubject, currentStreak, resetCGPA } = useAppStore()
   const [showAddForm, setShowAddForm] = useState(false)
   const [predictedSGPA, setPredictedSGPA] = useState(9)
+  const [showResetModal, setShowResetModal] = useState(false)
 
   const [newSubject, setNewSubject] = useState({ name: '', grade: 0, credits: 3, target: 9 })
 
@@ -51,13 +52,16 @@ export function CGPAPage(): JSX.Element {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <PageHeader
-        title="Mission 9+ CGPA"
-        subtitle={`Target CGPA: ${cgpaGoal.toFixed(1)} — Add subjects to start tracking.`}
-      />
+      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+        <PageHeader
+          title="Mission 9+ CGPA"
+          subtitle={`Target CGPA: ${cgpaGoal.toFixed(1)} — Add subjects to start tracking.`}
+        />
+        <ResetButton onClick={() => setShowResetModal(true)} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard className="flex flex-col items-center justify-center text-center">
+        <SectionCard className="flex flex-col items-center justify-center text-center">
           <ProgressRing
             value={progressToTarget}
             label={activeCGPA.toFixed(2)}
@@ -73,12 +77,9 @@ export function CGPAPage(): JSX.Element {
           {subjects.length === 0 && (
             <p className="mt-1 text-xs text-white/30">Add subjects to calculate CGPA</p>
           )}
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard className="lg:col-span-2">
-          <h3 className="mb-6 text-lg font-semibold text-white">
-            Mission 9+ Roadmap
-          </h3>
+        <SectionCard className="lg:col-span-2" title={<span className="flex items-center gap-2"><Target className="text-accent-blue" size={20} /> Mission 9+ Roadmap</span>}>
 
           <div className="grid gap-4 md:grid-cols-2">
 
@@ -155,15 +156,12 @@ export function CGPAPage(): JSX.Element {
             </div>
 
           </div>
-        </GlassCard>
+        </SectionCard>
 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard>
-          <h3 className="mb-4 text-lg font-semibold text-white">
-            CGPA Predictor
-          </h3>
+        <SectionCard title={<span className="flex items-center gap-2"><TrendingUp className="text-accent-purple" size={20} /> CGPA Predictor</span>}>
 
           <div className="space-y-4">
             <div>
@@ -194,12 +192,9 @@ export function CGPAPage(): JSX.Element {
               </h2>
             </div>
           </div>
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard>
-          <h3 className="mb-4 text-lg font-semibold text-white">
-            AI Academic Coach
-          </h3>
+        <SectionCard title={<span className="flex items-center gap-2"><GraduationCap className="text-accent-green" size={20} /> AI Academic Coach</span>}>
           <div className="mb-4 grid grid-cols-3 gap-3">
 
             <div className="rounded-xl bg-white/5 p-3">
@@ -267,12 +262,9 @@ export function CGPAPage(): JSX.Element {
               </ul>
             </div>
           </div>
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard className="lg:col-span-3">
-          <h3 className="mb-3 text-lg font-semibold text-white">
-            Semester Analytics
-          </h3>
+        <SectionCard className="lg:col-span-3" title={<span className="flex items-center gap-2"><BookOpen className="text-white" size={20} /> Semester Analytics</span>}>
           <p className="mb-6 text-sm text-white/60">
             Analytics are automatically calculated from your tracked subjects.
           </p>
@@ -311,10 +303,10 @@ export function CGPAPage(): JSX.Element {
               </h2>
             </div>
           </div>
-        </GlassCard>
+        </SectionCard>
 
 
-        <GlassCard>
+        <SectionCard>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-white">Subject Tracking</h3>
             <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={() => setShowAddForm(true)}>
@@ -345,7 +337,7 @@ export function CGPAPage(): JSX.Element {
           )}
 
           {subjects.length === 0 ? (
-            <EmptyState
+            <EmptyStateCard
               icon="📚"
               title="No subjects added"
               description="Click Add Subject, enter credits and target grade, and analytics update automatically."
@@ -376,12 +368,11 @@ export function CGPAPage(): JSX.Element {
               ))}
             </div>
           )}
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard>
-          <h3 className="mb-4 text-lg font-semibold text-white">Grade Distribution</h3>
+        <SectionCard title="Grade Distribution">
           {subjects.length === 0 ? (
-            <EmptyState icon="📊" title="No grades to chart" description="Add subjects to see grade distribution." />
+            <EmptyStateCard icon="📊" title="No grades to chart" description="Add subjects to see grade distribution." />
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={subjects.map((s: Subject) => ({ name: s.name.split(' ')[0], grade: s.grade, target: s.target }))}>
@@ -394,8 +385,25 @@ export function CGPAPage(): JSX.Element {
               </BarChart>
             </ResponsiveContainer>
           )}
-        </GlassCard>
+        </SectionCard>
       </div>
+
+      {/* Universal Reset Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500">
+              <AlertTriangle size={32} />
+            </div>
+            <h3 className="mb-2 text-center text-xl font-bold text-white">Reset CGPA Data?</h3>
+            <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset all CGPA and subject tracking? This action cannot be undone.</p>
+            <div className="flex gap-4">
+              <button onClick={() => setShowResetModal(false)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+              <button onClick={() => { resetCGPA(); setShowResetModal(false); }} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

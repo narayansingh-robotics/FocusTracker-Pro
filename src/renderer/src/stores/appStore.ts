@@ -17,7 +17,7 @@ export interface Event {
   description: string
   date: string
   time: string
-  category: 'Study' | 'English' | 'Robotics' | 'Fitness' | 'Personal'
+  category: 'Study' | 'English' | 'Robotics' | 'Fitness' | 'Personal' | 'Exam'
   taskId?: number
   goalId?: number
 }
@@ -63,14 +63,29 @@ export interface Workout {
   duration: number
   intensity: 'low' | 'medium' | 'high'
   date: string
+  notes?: string
 }
 
 export interface BodyMetrics {
   weight: number
   height: number
+  chest?: number
+  waist?: number
+  arms?: number
+  thighs?: number
+  bodyFat?: number
 }
 
-type ActivityType = 'focus' | 'english' | 'robotics' | 'fitness'
+export interface BodyMetricEntry extends BodyMetrics {
+  id: number
+  date: string
+}
+
+export interface Settings {
+  theme: 'dark' | 'light' | 'system'
+  animations: boolean
+  notifications: boolean
+}
 
 interface AppState {
   onboardingComplete: boolean
@@ -104,6 +119,7 @@ interface AppState {
   hydrationStreak: number
   lastHydrationDate: string
   bodyMetrics: BodyMetrics
+  bodyMetricHistory: BodyMetricEntry[]
   workouts: Workout[]
   caloriesBurned: number
 
@@ -112,6 +128,8 @@ interface AppState {
 
   achievements: Achievement[]
   achievementNotifications: string[]
+
+  settings: Settings
 
   setVocabularyWords: (words: number) => void
   setSpeakingMinutes: (minutes: number) => void
@@ -124,11 +142,13 @@ interface AppState {
   setRoboticsHours: (hours: number) => void
   setRoboticsGoalHours: (hours: number) => void
   completeFitnessSession: () => void
-  addWorkout: (name: string, category: Workout['category'], duration: number, intensity: Workout['intensity']) => void
+  addWorkout: (name: string, category: Workout['category'], duration: number, intensity: Workout['intensity'], notes?: string) => void
   deleteWorkout: (id: number) => void
   addHydrationGlass: () => void
   removeHydrationGlass: () => void
   setBodyMetrics: (weight: number, height: number) => void
+  updateBodyMetrics: (metrics: Partial<BodyMetrics>) => void
+  addBodyMetricEntry: (metrics: Omit<BodyMetricEntry, 'id' | 'date'>) => void
   calculateFitnessScore: () => number
   refreshFitnessAchievements: () => void
 
@@ -151,18 +171,28 @@ interface AppState {
   refreshAchievements: () => void
   incrementGoalProgress: (goalId: number, delta: number) => void
   applyFocusToGoals: (minutes: number) => void
+
+  resetFitness: () => void
+  resetEnglish: () => void
+  resetCGPA: () => void
+  resetRobotics: () => void
+  resetGoals: () => void
+  resetCalendar: () => void
+  resetAll: () => void
+  updateSettings: (settings: Partial<Settings>) => void
 }
 
 let nextTaskId = 1
 let nextEventId = 1
 let nextGoalId = 1
+let nextWorkoutId = 1
+let nextBodyMetricId = 1
 
 const getTodayKey = () => new Date().toISOString().slice(0, 10)
 
 const isYesterday = (previous: string, current: string): boolean => {
-  const prevDate = new Date(previous)
-  const nextDay = new Date(prevDate)
-  nextDay.setDate(prevDate.getDate() + 1)
+  const prevDate = new Date(`${previous}T00:00:00Z`)
+  const nextDay = new Date(prevDate.getTime() + 24 * 60 * 60 * 1000)
   return nextDay.toISOString().slice(0, 10) === current
 }
 
@@ -289,16 +319,15 @@ function buildAchievements(state: AppState): Achievement[] {
   const englishScore = Math.round(
     (Math.min(state.vocabularyWords, 100) + Math.min((state.speakingMinutes / 60) * 100, 100) + Math.min((state.readingPages / 30) * 100, 100)) / 3
   )
-  const roboticsScore = state.roboticsGoalHours > 0 ? Math.round(Math.min((state.roboticsHours / state.roboticsGoalHours) * 100, 100)) : 0
+  const fitnessScore = Math.min(state.workouts.length * 10, 50) + (state.hydrationGlasses >= state.hydrationTarget ? 50 : Math.round((state.hydrationGlasses / Math.max(state.hydrationTarget, 1)) * 50))
   const goalScore = calculateGoalScore(state.goals)
   const completedGoals = state.goals.filter((goal) => goal.completed).length
   const productivityScore = Math.round(
-    (focusScore * 0.25 +
-      taskScore * 0.25 +
-      englishScore * 0.2 +
-      roboticsScore * 0.15 +
-      cgpaScore * 0.15 +
-      goalScore * 0.1) / 1.1
+    focusScore * 0.30 +
+    goalScore * 0.20 +
+    fitnessScore * 0.15 +
+    englishScore * 0.15 +
+    cgpaScore * 0.20
   )
   const missionProbability = Math.round(
     cgpaScore * 0.6 +
@@ -444,7 +473,7 @@ export const useAppStore = create<AppState>()(
         })
       }
 
-      const updateActivity = (changes: Partial<AppState>, _activity: ActivityType) => {
+      const updateActivity = (changes: Partial<AppState>) => {
         const state = get()
         const todayKey = getTodayKey()
         let currentStreak = state.currentStreak
@@ -514,9 +543,23 @@ export const useAppStore = create<AppState>()(
         fitnessDays: 0,
         fitnessStreak: 0,
         fitnessLastCompletedDate: '',
+        fitnessScore: 0,
+        hydrationGlasses: 0,
+        hydrationTarget: 8,
+        hydrationStreak: 0,
+        lastHydrationDate: '',
+        bodyMetrics: { weight: 0, height: 0 },
+        bodyMetricHistory: [],
+        workouts: [],
+        caloriesBurned: 0,
 
         achievements: initialAchievements,
         achievementNotifications: [],
+        settings: {
+          theme: 'dark',
+          animations: true,
+          notifications: true
+        },
 
         setMission: (mission) => set({ mission }),
 
@@ -610,7 +653,6 @@ export const useAppStore = create<AppState>()(
             const nowCompleted = !toggled.completed
             if (toggled.goalId) {
               const delta = nowCompleted ? 1 : -1
-              updatedTasks = updatedTasks
               set({
                 tasks: updatedTasks,
                 goals: state.goals.map((g) =>
@@ -674,33 +716,33 @@ export const useAppStore = create<AppState>()(
           refreshAchievements()
         },
 
-        setVocabularyWords: (words) => updateActivity({ vocabularyWords: words }, 'english'),
+        setVocabularyWords: (words) => updateActivity({ vocabularyWords: words }),
 
-        setSpeakingMinutes: (minutes) => updateActivity({ speakingMinutes: minutes }, 'english'),
+        setSpeakingMinutes: (minutes) => updateActivity({ speakingMinutes: minutes }),
 
-        setReadingPages: (pages) => updateActivity({ readingPages: pages }, 'english'),
+        setReadingPages: (pages) => updateActivity({ readingPages: pages }),
 
-        setEnglishWords: (words) => updateActivity({ englishWords: words }, 'english'),
+        setEnglishWords: (words) => updateActivity({ englishWords: words }),
 
-        setEnglishSpeaking: (minutes) => updateActivity({ englishSpeaking: minutes }, 'english'),
+        setEnglishSpeaking: (minutes) => updateActivity({ englishSpeaking: minutes }),
 
-        setEnglishReading: (pages) => updateActivity({ englishReading: pages }, 'english'),
+        setEnglishReading: (pages) => updateActivity({ englishReading: pages }),
 
         setFocusHoursToday: (hours) => {
           const state = get()
           const deltaMinutes = Math.round((hours - state.focusHoursToday) * 60)
           const totalFocusHours = Math.max(0, Math.round(((state.totalFocusHours * 60 + deltaMinutes) / 60) * 10) / 10)
-          updateActivity({ focusHoursToday: hours, totalFocusHours }, 'focus')
+          updateActivity({ focusHoursToday: hours, totalFocusHours })
         },
 
         recordFocusMinutes: (minutes) => {
           const state = get()
           const nextFocusHours = Math.round(((state.focusHoursToday * 60 + minutes) / 60) * 10) / 10
           const nextTotalFocusHours = Math.round(((state.totalFocusHours * 60 + minutes) / 60) * 10) / 10
-          updateActivity({ focusHoursToday: nextFocusHours, totalFocusHours: nextTotalFocusHours }, 'focus')
+          updateActivity({ focusHoursToday: nextFocusHours, totalFocusHours: nextTotalFocusHours })
         },
 
-        setRoboticsHours: (hours) => updateActivity({ roboticsHours: hours }, 'robotics'),
+        setRoboticsHours: (hours) => updateActivity({ roboticsHours: hours }),
         setRoboticsGoalHours: (hours) => {
           set({ roboticsGoalHours: hours })
           refreshAchievements()
@@ -717,24 +759,106 @@ export const useAppStore = create<AppState>()(
             nextFitnessStreak = state.fitnessStreak + 1
           }
 
-          updateActivity(
-            {
-              fitnessDays: state.fitnessDays + 1,
-              fitnessStreak: nextFitnessStreak,
-              fitnessLastCompletedDate: todayKey
-            },
-            'fitness'
-          )
+          updateActivity({
+            fitnessDays: state.fitnessDays + 1,
+            fitnessStreak: nextFitnessStreak,
+            fitnessLastCompletedDate: todayKey
+          })
         },
 
+        addWorkout: (name, category, duration, intensity, notes) => {
+          const workout: Workout = {
+            id: nextWorkoutId++,
+            name,
+            category,
+            duration,
+            intensity,
+            date: new Date().toISOString(),
+            notes
+          }
+          set({ workouts: [...get().workouts, workout] })
+        },
+        deleteWorkout: (id) => {
+          set({ workouts: get().workouts.filter((w) => w.id !== id) })
+        },
+        addHydrationGlass: () => {
+          const state = get()
+          const todayKey = getTodayKey()
+          if (state.lastHydrationDate !== todayKey) {
+            set({ hydrationGlasses: 1, lastHydrationDate: todayKey })
+          } else {
+            set({ hydrationGlasses: state.hydrationGlasses + 1 })
+          }
+        },
+        removeHydrationGlass: () => set({ hydrationGlasses: Math.max(0, get().hydrationGlasses - 1) }),
+        setBodyMetrics: (weight, height) => set({ bodyMetrics: { weight, height } }),
+        updateBodyMetrics: (metrics) => set({ bodyMetrics: { ...get().bodyMetrics, ...metrics } }),
+        addBodyMetricEntry: (metrics) => {
+          const entry: BodyMetricEntry = {
+            id: nextBodyMetricId++,
+            date: new Date().toISOString(),
+            ...metrics
+          }
+          set({ bodyMetricHistory: [...get().bodyMetricHistory, entry], bodyMetrics: { ...get().bodyMetrics, ...metrics } })
+        },
+        calculateFitnessScore: () => {
+          const state = get()
+          return Math.min(state.workouts.length * 10, 50) + (state.hydrationGlasses >= state.hydrationTarget ? 50 : Math.round((state.hydrationGlasses / state.hydrationTarget) * 50))
+        },
+        refreshFitnessAchievements: () => get().refreshAchievements(),
         clearAchievementNotifications: () => set({ achievementNotifications: [] }),
-        refreshAchievements: () => refreshAchievements()
+        refreshAchievements: () => refreshAchievements(),
+
+        resetFitness: () => set({
+          fitnessDays: 0,
+          fitnessStreak: 0,
+          fitnessLastCompletedDate: '',
+          fitnessScore: 0,
+          hydrationGlasses: 0,
+          hydrationStreak: 0,
+          lastHydrationDate: '',
+          bodyMetrics: { weight: 0, height: 0 },
+          bodyMetricHistory: [],
+          workouts: []
+        }),
+        resetEnglish: () => set({
+          vocabularyWords: 0,
+          speakingMinutes: 0,
+          readingPages: 0,
+          englishWords: 0,
+          englishSpeaking: 0,
+          englishReading: 0
+        }),
+        resetCGPA: () => set({
+          cgpaGoal: 9.0,
+          currentCGPA: 0,
+          subjects: []
+        }),
+        resetRobotics: () => set({
+          roboticsHours: 0
+        }),
+        resetGoals: () => set({
+          goals: []
+        }),
+        resetCalendar: () => set({
+          events: []
+        }),
+        resetAll: () => {
+          get().resetFitness()
+          get().resetEnglish()
+          get().resetCGPA()
+          get().resetRobotics()
+          get().resetGoals()
+          get().resetCalendar()
+          set({ tasks: [], totalFocusHours: 0, focusHoursToday: 0, currentStreak: 0, longestStreak: 0 })
+        },
+        updateSettings: (newSettings) => set({ settings: { ...get().settings, ...newSettings } })
       }
     },
     {
       name: 'productivity-os-v3',
       onRehydrateStorage: () => (state) => {
-        if (state?.tasks.length) {
+        if (state?.tasks?.length) {
           nextTaskId = Math.max(...state.tasks.map((t) => t.id)) + 1
         }
         if (state?.events?.length) {
@@ -742,6 +866,12 @@ export const useAppStore = create<AppState>()(
         }
         if (state?.goals?.length) {
           nextGoalId = Math.max(...state.goals.map((goal) => goal.id)) + 1
+        }
+        if (state?.workouts?.length) {
+          nextWorkoutId = Math.max(...state.workouts.map((w) => w.id)) + 1
+        }
+        if (state?.bodyMetricHistory?.length) {
+          nextBodyMetricId = Math.max(...state.bodyMetricHistory.map((m) => m.id)) + 1
         }
       }
     }
@@ -874,3 +1004,26 @@ export const EMPTY_ENGLISH_WEEKLY = [
   { day: 'Sat', vocab: 0, speaking: 0, reading: 0 },
   { day: 'Sun', vocab: 0, speaking: 0, reading: 0 }
 ]
+
+export const RANKS = [
+  { name: 'Beginner', minXP: 0, color: 'text-gray-400', bg: 'bg-gray-400/20', border: 'border-gray-400/50' },
+  { name: 'Consistent', minXP: 1000, color: 'text-amber-600', bg: 'bg-amber-600/20', border: 'border-amber-600/50' },
+  { name: 'Focused', minXP: 2500, color: 'text-gray-300', bg: 'bg-gray-300/20', border: 'border-gray-300/50' },
+  { name: 'Elite', minXP: 5000, color: 'text-yellow-400', bg: 'bg-yellow-400/20', border: 'border-yellow-400/50' },
+  { name: 'Legendary', minXP: 10000, color: 'text-purple-500', bg: 'bg-purple-500/20', border: 'border-purple-500/50' }
+]
+
+export function calculateTotalXP(state: AppState): number {
+  const fitnessXP = state.workouts.length * 50 + state.fitnessStreak * 20
+  const focusXP = state.totalFocusHours * 100
+  const englishXP = state.vocabularyWords * 2 + state.speakingMinutes * 5 + state.readingPages * 10
+  const roboticsXP = state.roboticsHours * 50
+  const tasksXP = state.tasks.filter((t) => t.completed).length * 10
+  const goalsXP = state.goals.filter((g) => g.completed).length * 200
+  const cgpaXP = state.currentCGPA > 8 ? 1000 : (state.currentCGPA > 7 ? 500 : 0)
+  return Math.round(fitnessXP + focusXP + englishXP + roboticsXP + tasksXP + goalsXP + cgpaXP)
+}
+
+export function getCurrentRank(xp: number) {
+  return [...RANKS].reverse().find((r) => xp >= r.minXP) || RANKS[0]
+}

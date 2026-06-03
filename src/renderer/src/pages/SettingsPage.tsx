@@ -1,32 +1,102 @@
+import { useState } from 'react'
+import { useAppStore } from '@renderer/stores/appStore'
+import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
+import { PageHeader } from '@renderer/components/ui/PageHeader'
+import { SectionCard } from '@renderer/components/ui/PremiumComponents'
+import { AlertTriangle, Download, Upload, Monitor, Zap } from 'lucide-react'
+
 export function SettingsPage(): JSX.Element {
+  const {
+    settings,
+    updateSettings,
+    resetFitness,
+    resetEnglish,
+    resetCGPA,
+    resetRobotics,
+    resetGoals,
+    resetCalendar,
+    resetAll
+  } = useAppStore()
+  const resetPomodoroData = usePomodoroStore(state => state.resetPomodoroData)
+
+  const [resetModal, setResetModal] = useState<{ isOpen: boolean; module: string; action: () => void } | null>(null)
+
+  const confirmReset = (module: string, action: () => void) => {
+    setResetModal({ isOpen: true, module, action })
+  }
+
+  const executeReset = () => {
+    if (resetModal) {
+      resetModal.action()
+      setResetModal(null)
+    }
+  }
+
   return (
-    <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-bold text-white">Settings</h2>
-        <p className="mt-1 text-slate-400">Configure your FocusTracker Pro preferences.</p>
-      </header>
+    <div className="mx-auto max-w-7xl space-y-8">
+      <PageHeader title="Global Settings" subtitle="Manage your preferences, data, and system controls." />
 
-      <div className="card space-y-6">
-        <section>
-          <h3 className="text-sm font-medium text-white">Default Session Title</h3>
-          <input
-            type="text"
-            defaultValue="Focus Session"
-            className="mt-2 w-full max-w-md rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-          />
-        </section>
+      <div className="grid gap-8 md:grid-cols-2">
+        <SectionCard title={<span className="flex items-center gap-2"><Monitor size={20} className="text-accent-blue" /> General Preferences</span>}>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-white/80">Theme</span>
+              <select value={settings.theme} onChange={(e) => updateSettings({ theme: e.target.value as any })} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white outline-none">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">System</option>
+              </select>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-white/80">Animations</span>
+              <button onClick={() => updateSettings({ animations: !settings.animations })} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.animations ? 'bg-accent-blue' : 'bg-white/20'}`}>
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.animations ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-white/80">Notifications</span>
+              <button onClick={() => updateSettings({ notifications: !settings.notifications })} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.notifications ? 'bg-accent-blue' : 'bg-white/20'}`}>
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.notifications ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+          </div>
+        </SectionCard>
 
-        <section>
-          <h3 className="text-sm font-medium text-white">Daily Goal (minutes)</h3>
-          <input
-            type="number"
-            defaultValue={120}
-            min={15}
-            step={15}
-            className="mt-2 w-full max-w-xs rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-          />
-        </section>
+        <SectionCard title={<span className="flex items-center gap-2"><Zap size={20} className="text-accent-green" /> Data Management</span>}>
+          <div className="space-y-4 text-sm">
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10"><Download size={18} /> Export All Data</button>
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10"><Upload size={18} /> Import Data</button>
+          </div>
+        </SectionCard>
+
+        <SectionCard className="md:col-span-2 border-red-500/30" title={<span className="flex items-center gap-2 text-red-400"><AlertTriangle size={20} /> Danger Zone</span>}>
+          <p className="mb-6 text-sm text-white/60">Resetting data cannot be undone. Proceed with caution.</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <button onClick={() => confirmReset('Fitness', resetFitness)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Fitness</button>
+            <button onClick={() => confirmReset('English', resetEnglish)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset English</button>
+            <button onClick={() => confirmReset('CGPA', resetCGPA)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset CGPA</button>
+            <button onClick={() => confirmReset('Pomodoro', resetPomodoroData)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Pomodoro</button>
+            <button onClick={() => confirmReset('Robotics', resetRobotics)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Robotics</button>
+            <button onClick={() => confirmReset('Goals', resetGoals)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Goals</button>
+            <button onClick={() => confirmReset('Calendar', resetCalendar)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Calendar</button>
+            <button onClick={() => confirmReset('Entire App', resetAll)} className="rounded-xl border border-red-500 bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] hover:bg-red-500">Factory Reset App</button>
+          </div>
+        </SectionCard>
       </div>
+
+      {resetModal?.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/30 bg-[#0a0a0a] p-8 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20 text-red-500"><AlertTriangle size={32} /></div>
+            <h3 className="mb-2 text-center text-xl font-bold text-white">Reset {resetModal.module} Data?</h3>
+            <p className="mb-8 text-center text-sm text-white/60">Are you sure you want to reset all {resetModal.module} data? This action cannot be undone.</p>
+            <div className="flex gap-4">
+              <button onClick={() => setResetModal(null)} className="flex-1 rounded-xl bg-white/10 py-3 font-medium text-white transition-colors hover:bg-white/20">Cancel</button>
+              <button onClick={executeReset} className="flex-1 rounded-xl bg-red-500 py-3 font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-colors hover:bg-red-400">Confirm Reset</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

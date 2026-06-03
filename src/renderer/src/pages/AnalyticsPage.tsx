@@ -1,35 +1,24 @@
-import { useMemo, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useMemo } from 'react'
 import {
-  AreaChart, Area, BarChart, Bar, LineChart, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
+  AreaChart, Area,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar
 } from 'recharts'
-import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
-import { StatCard } from '@renderer/components/ui/StatCard'
+import { SectionCard, StatCardPro } from '@renderer/components/ui/PremiumComponents'
 import {
-  EMPTY_WEEKLY_CHART,
-  EMPTY_MONTHLY_CHART,
-  EMPTY_YEARLY_CHART
+  useAppStore,
+  calculateCGPA
 } from '@renderer/stores/appStore'
-import { useAppStore, calculateCGPA } from '@renderer/stores/appStore'
+import { Target, Activity, BookOpen, Cpu, Trophy, Clock, CheckCircle, Zap } from 'lucide-react'
 import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
 import {
   getTopRecommendation,
   getStrongestArea,
   getWeakestArea,
   getMissionPrediction,
-  getProductivityCommentary
+  getProductivityCommentary,
+  type CoachSignals
 } from '@renderer/lib/aiCoach'
-
-type Period = 'daily' | 'weekly' | 'monthly' | 'yearly'
-
-const tabs: { id: Period; label: string }[] = [
-  { id: 'daily', label: 'Daily' },
-  { id: 'weekly', label: 'Weekly' },
-  { id: 'monthly', label: 'Monthly' },
-  { id: 'yearly', label: 'Yearly' }
-]
 
 const tooltipStyle = {
   backgroundColor: 'rgba(28, 28, 30, 0.95)',
@@ -39,7 +28,6 @@ const tooltipStyle = {
 }
 
 export function AnalyticsPage(): JSX.Element {
-  const [period, setPeriod] = useState<Period>('daily')
   const focusHoursToday = useAppStore((state) => state.focusHoursToday)
   const dailyFocusGoal = useAppStore((state) => state.dailyFocusGoal)
   const tasks = useAppStore((state) => state.tasks)
@@ -76,8 +64,6 @@ export function AnalyticsPage(): JSX.Element {
   const taskScore = tasks.length > 0
     ? Math.round((completedTasks / tasks.length) * 100)
     : 0
-
-  const completionPercent = tasks.length > 0 ? Math.round((completedTasks / tasks.length) * 100) : 0
 
   const focusScore = dailyFocusGoal > 0 ? Math.min((focusHoursToday / dailyFocusGoal) * 100, 100) : 0
   const wordsScore = Math.min(vocabularyWords, 100)
@@ -117,7 +103,7 @@ export function AnalyticsPage(): JSX.Element {
 
   const completedGoals = goals.filter((goal) => goal.completed).length
 
-  const aiCoachSignals = useMemo(
+  const aiCoachSignals = useMemo<CoachSignals>(
     () => ({
       productivityScore: Math.round(
         focusScore * 0.25 +
@@ -192,210 +178,87 @@ export function AnalyticsPage(): JSX.Element {
     { label: 'CGPA', value: cgpaScore }
   ]
 
+  const moduleComparisonData = [
+    { subject: 'Focus', A: focusScore, fullMark: 100 },
+    { subject: 'Tasks', A: taskScore, fullMark: 100 },
+    { subject: 'English', A: englishScore, fullMark: 100 },
+    { subject: 'Robotics', A: roboticsScore, fullMark: 100 },
+    { subject: 'CGPA', A: cgpaScore, fullMark: 100 }
+  ]
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <PageHeader title="Analytics" subtitle="Deep insights into your productivity patterns." />
 
       <p className="text-sm text-white/60">Current streak: {currentStreak} days</p>
 
-      <div className="glass inline-flex gap-1 rounded-xl p-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setPeriod(tab.id)}
-            className={`relative rounded-lg px-5 py-2 text-sm font-medium transition-colors ${period === tab.id ? 'text-white' : 'text-white/40 hover:text-white/70'
-              }`}
-          >
-            {period === tab.id && (
-              <motion.div
-                layoutId="analytics-tab"
-                className="absolute inset-0 rounded-lg bg-white/10"
-                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-              />
-            )}
-            <span className="relative">{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Focus Score" value={Math.round(focusScore)} suffix="%" accent="from-accent-blue/20 to-accent-teal/20" />
-        <StatCard label="Task Score" value={taskScore} suffix="%" accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-        <StatCard label="English Score" value={englishScore} suffix="%" accent="from-accent-purple/20 to-accent-pink/20" delay={0.2} />
-        <StatCard label="Robotics Score" value={roboticsScore} suffix="%" accent="from-accent-orange/20 to-accent-pink/20" delay={0.3} />
-        <StatCard label="Mission Probability" value={missionProbability} suffix="%" accent="from-accent-cyan/20 to-accent-blue/20" delay={0.4} />
+        <StatCardPro label="Focus Score" value={Math.round(focusScore)} suffix="%" icon={Target} colorClass="text-blue-500" />
+        <StatCardPro label="Task Score" value={taskScore} suffix="%" icon={CheckCircle} colorClass="text-green-500" />
+        <StatCardPro label="English Score" value={englishScore} suffix="%" icon={BookOpen} colorClass="text-purple-500" />
+        <StatCardPro label="Robotics Score" value={roboticsScore} suffix="%" icon={Cpu} colorClass="text-orange-500" />
+        <StatCardPro label="Mission Prob" value={missionProbability} suffix="%" icon={Activity} colorClass="text-cyan-500" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <GlassCard>
-          <h3 className="mb-3 text-lg font-semibold text-white">Planning Health</h3>
+        <SectionCard title="Planning Health">
           <div className="space-y-3">
-            <div className="rounded-2xl bg-white/5 p-4">
-              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Overdue Tasks</p>
-              <p className="mt-2 text-2xl font-semibold text-white">{overdueTaskCount}</p>
+            <StatCardPro label="Overdue Tasks" value={overdueTaskCount} colorClass="text-red-400" />
+            <StatCardPro label="Goal-linked Tasks" value={goalLinkedTaskCount} colorClass="text-blue-500" />
+            <StatCardPro label="Next Deadline" value={nextDeadline ? nextDeadline.title : 'All clear'} suffix={nextDeadline ? `(${nextDeadline.type})` : ''} colorClass="text-white" />
+          </div>
+        </SectionCard>
+
+        <SectionCard className="xl:col-span-2" title={<span className="flex items-center gap-2"><Zap className="text-blue-500" size={20} /> AI Insights</span>}>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Top Recommendation</p>
+              <h4 className="mt-3 text-sm font-semibold text-white">{topRecommendation.title}</h4>
+              <p className="mt-2 text-sm text-white/60">{topRecommendation.message}</p>
+              <span className={`mt-4 inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${topRecommendation.priority === 'high' ? 'bg-accent-pink/15 text-accent-pink' : topRecommendation.priority === 'medium' ? 'bg-accent-orange/15 text-accent-orange' : 'bg-white/10 text-white/50'}`}>
+                {topRecommendation.priority.toUpperCase()}
+              </span>
             </div>
-            <div className="rounded-2xl bg-white/5 p-4">
-              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Goal-linked Tasks</p>
-              <p className="mt-2 text-2xl font-semibold text-white">{goalLinkedTaskCount}</p>
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Strongest Area</p>
+              <p className="mt-3 text-lg font-semibold text-white">{strongestArea}</p>
             </div>
-            <div className="rounded-2xl bg-white/5 p-4">
-              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Next Deadline</p>
-              <p className="mt-2 text-lg font-semibold text-white">
-                {nextDeadline ? `${nextDeadline.title} (${nextDeadline.type === 'task' ? 'Task' : 'Goal'})` : 'No pending deadlines'}
-              </p>
-              <p className="mt-1 text-xs text-white/50">{nextDeadline ? nextDeadline.date : 'All clear'}</p>
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Weakest Area</p>
+              <p className="mt-3 text-lg font-semibold text-white">{weakestArea}</p>
+            </div>
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Mission Prediction</p>
+              <p className="mt-3 text-sm text-white/60">{missionPrediction}</p>
+            </div>
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Productivity Commentary</p>
+              <p className="mt-3 text-sm text-white/60">{productivityCommentary}</p>
             </div>
           </div>
-        </GlassCard>
+        </SectionCard>
       </div>
 
-      <GlassCard>
-        <h3 className="mb-4 text-lg font-semibold text-white">AI Insights</h3>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="rounded-3xl bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Top Recommendation</p>
-            <h4 className="mt-3 text-sm font-semibold text-white">{topRecommendation.title}</h4>
-            <p className="mt-2 text-sm text-white/60">{topRecommendation.message}</p>
-            <span className={`mt-4 inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${topRecommendation.priority === 'high' ? 'bg-accent-pink/15 text-accent-pink' : topRecommendation.priority === 'medium' ? 'bg-accent-orange/15 text-accent-orange' : 'bg-white/10 text-white/50'}`}>
-              {topRecommendation.priority.toUpperCase()}
-            </span>
-          </div>
-          <div className="rounded-3xl bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Strongest Area</p>
-            <p className="mt-3 text-lg font-semibold text-white">{strongestArea}</p>
-          </div>
-          <div className="rounded-3xl bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Weakest Area</p>
-            <p className="mt-3 text-lg font-semibold text-white">{weakestArea}</p>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-3xl bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Mission Prediction</p>
-            <p className="mt-3 text-sm text-white/60">{missionPrediction}</p>
-          </div>
-          <div className="rounded-3xl bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Productivity Commentary</p>
-            <p className="mt-3 text-sm text-white/60">{productivityCommentary}</p>
-          </div>
-        </div>
-      </GlassCard>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={period}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-6"
-        >
-          {period === 'daily' && (
-            <>
-              <div className="grid grid-cols-3 gap-4">
-                <StatCard label="Focus Hours" value={focusHoursToday} suffix="h" accent="from-accent-blue/20 to-accent-teal/20" />
-                <StatCard label="Tasks Done" value={completedTasks} accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-                <StatCard label="Pomodoros" value={totalPomodoros} accent="from-accent-purple/20 to-accent-pink/20" delay={0.2} />
-              </div>
-              <GlassCard>
-                <h3 className="mb-4 text-lg font-semibold text-white">Focus by Hour</h3>
-                <ResponsiveContainer width="100%" height={280}>
-                  <AreaChart data={dailyChartData}>
-                    <defs>
-                      <linearGradient id="dailyGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0A84FF" stopOpacity={0.3} />
-                        <stop offset="100%" stopColor="#0A84FF" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="time" stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Area type="monotone" dataKey="focus" stroke="#0A84FF" fill="url(#dailyGrad)" strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </GlassCard>
-            </>
-          )}
-
-          {period === 'weekly' && (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <StatCard
-                  label="Total Focus"
-                  value={focusHoursToday}
-                  suffix="h"
-                  accent="from-accent-blue/20 to-accent-purple/20" />
-                <StatCard
-                  label="Avg Completion"
-                  value={completionPercent}
-                  suffix="%"
-                  accent="from-accent-green/20 to-accent-teal/20"
-                  delay={0.1} />
-              </div>
-              <GlassCard>
-                <h3 className="mb-4 text-lg font-semibold text-white">Weekly Focus Hours</h3>
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={EMPTY_WEEKLY_CHART}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="day" stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="focus" fill="#BF5AF2" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </GlassCard>
-            </>
-          )}
-
-          {period === 'monthly' && (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <StatCard label="Total Hours" value={0} suffix="h" accent="from-accent-blue/20 to-accent-teal/20" />
-                <StatCard label="Best Week" value={0} suffix="h" accent="from-accent-orange/20 to-accent-pink/20" delay={0.1} />
-              </div>
-              <GlassCard>
-                <h3 className="mb-4 text-lg font-semibold text-white">Monthly by Week</h3>
-                <ResponsiveContainer width="100%" height={280}>
-                  <LineChart data={EMPTY_MONTHLY_CHART}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="week" stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Line type="monotone" dataKey="hours" stroke="#30D158" strokeWidth={2} dot={{ fill: '#30D158', r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </GlassCard>
-            </>
-          )}
-
-          {period === 'yearly' && (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <StatCard label="Total Hours" value={0} suffix="h" accent="from-accent-purple/20 to-accent-blue/20" />
-                <StatCard label="Avg Streak" value={0} suffix="days" accent="from-accent-green/20 to-accent-teal/20" delay={0.1} />
-              </div>
-              <GlassCard>
-                <h3 className="mb-4 text-lg font-semibold text-white">Yearly Overview</h3>
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={EMPTY_YEARLY_CHART}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="month" stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="hours" fill="#0A84FF" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </GlassCard>
-            </>
-          )}
-        </motion.div>
-      </AnimatePresence>
+      <SectionCard title={<span className="flex items-center gap-2"><Clock className="text-blue-500" size={20} /> Today's Focus Trend</span>}>
+        <ResponsiveContainer width="100%" height={280}>
+          <AreaChart data={dailyChartData}>
+            <defs>
+              <linearGradient id="dailyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0A84FF" stopOpacity={0.3} />
+                <stop offset="100%" stopColor="#0A84FF" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <XAxis dataKey="time" stroke="rgba(255,255,255,0.3)" fontSize={12} />
+            <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Area type="monotone" dataKey="focus" stroke="#0A84FF" fill="url(#dailyGrad)" strokeWidth={2} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <GlassCard>
-          <h3 className="mb-4 text-lg font-semibold text-white">Achievement Statistics</h3>
+        <SectionCard title={<span className="flex items-center gap-2"><Trophy className="text-yellow-400" size={20} /> Achievement Statistics</span>}>
           <p className="text-sm text-white/60">Track your unlocks, completion rate, and nearest milestone.</p>
           <div className="mt-6 space-y-3">
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
@@ -415,19 +278,37 @@ export function AnalyticsPage(): JSX.Element {
               <span className="text-sm font-semibold text-white">{focusQuality}%</span>
             </div>
           </div>
-        </GlassCard>
+        </SectionCard>
 
-        <GlassCard className="xl:col-span-2">
-          <h3 className="mb-4 text-lg font-semibold text-white">Momentum radar</h3>
-          <div className="grid gap-3 sm:grid-cols-5">
-            {performanceChartData.map((point) => (
-              <div key={point.label} className="rounded-3xl bg-white/5 p-4 text-center">
-                <p className="text-sm text-white/60">{point.label}</p>
-                <p className="mt-2 text-2xl font-semibold text-white">{point.value}%</p>
-              </div>
-            ))}
+        <SectionCard className="xl:col-span-2" title={<span className="flex items-center gap-2"><Activity className="text-purple-400" size={20} /> Momentum Radar</span>}>
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <div className="flex-1 rounded-3xl bg-white/5 p-4">
+              <ResponsiveContainer width="100%" height={250}>
+                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={moduleComparisonData}>
+                  <PolarGrid stroke="rgba(255,255,255,0.1)" />
+                  <PolarAngleAxis dataKey="subject" tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 12 }} />
+                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+                  <Radar
+                    name="Score"
+                    dataKey="A"
+                    stroke="#BF5AF2"
+                    fill="#BF5AF2"
+                    fillOpacity={0.4}
+                  />
+                  <Tooltip contentStyle={tooltipStyle} />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex-1 grid gap-3 sm:grid-cols-2">
+              {performanceChartData.map((point) => (
+                <div key={point.label} className="rounded-3xl bg-white/5 p-4 text-center flex flex-col justify-center">
+                  <p className="text-sm text-white/60">{point.label}</p>
+                  <p className="mt-2 text-2xl font-semibold text-white">{point.value}%</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </GlassCard>
+        </SectionCard>
       </div>
     </div>
   )
