@@ -22,8 +22,11 @@ export function CalendarPage(): JSX.Element {
     description: '',
     date: getDateKey(new Date()),
     time: '09:00',
-    category: 'Study'
+    category: 'Study',
+    taskId: undefined,
+    goalId: undefined
   })
+  const [previewLink, setPreviewLink] = useState<{ taskId?: number; goalId?: number } | null>(null)
 
   const events = useAppStore((state) => state.events)
   const tasks = useAppStore((state) => state.tasks)
@@ -52,6 +55,16 @@ export function CalendarPage(): JSX.Element {
     [goals, selectedDate]
   )
 
+  const selectedPreviewTask = useMemo(
+    () => previewLink?.taskId ? tasks.find((task) => task.id === previewLink.taskId) : undefined,
+    [previewLink, tasks]
+  )
+
+  const selectedPreviewGoal = useMemo(
+    () => previewLink?.goalId ? goals.find((goal) => goal.id === previewLink.goalId) : undefined,
+    [previewLink, goals]
+  )
+
   const upcomingEvents = useMemo(
     () => events
       .slice()
@@ -76,6 +89,7 @@ export function CalendarPage(): JSX.Element {
         taskId: event.taskId,
         goalId: event.goalId
       } as Omit<Event, 'id'>)
+      setPreviewLink({ taskId: event.taskId, goalId: event.goalId })
     } else {
       setEditingEvent(null)
       setEventForm({
@@ -83,8 +97,11 @@ export function CalendarPage(): JSX.Element {
         description: '',
         date: selectedDate,
         time: '09:00',
-        category: 'Study'
+        category: 'Study',
+        taskId: undefined,
+        goalId: undefined
       })
+      setPreviewLink(null)
     }
 
     setIsModalOpen(true)
@@ -230,8 +247,29 @@ export function CalendarPage(): JSX.Element {
                     </button>
                   </div>
                   <p className="mt-3 text-sm text-white/60">{event.description}</p>
-                  <div className="mt-4 flex items-center justify-between text-sm text-white/50">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-white/50">
                     <span>{event.time}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {event.taskId && (
+                        <span className="rounded-full bg-accent-blue/10 px-2 py-1 text-[11px] uppercase tracking-[0.2em] text-accent-blue">
+                          Linked Task
+                        </span>
+                      )}
+                      {event.goalId && (
+                        <span className="rounded-full bg-accent-pink/10 px-2 py-1 text-[11px] uppercase tracking-[0.2em] text-accent-pink">
+                          Linked Goal
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewLink({ taskId: event.taskId, goalId: event.goalId })
+                      }}
+                      className="text-xs text-accent-purple"
+                    >
+                      Preview links
+                    </button>
                     <button
                       type="button"
                       onClick={() => deleteEvent(event.id)}
@@ -265,12 +303,37 @@ export function CalendarPage(): JSX.Element {
               <p className="mt-3 text-sm text-white/50">No tasks due on this day.</p>
             ) : (
               <div className="mt-3 space-y-2">
-                {selectedTasks.map((task) => (
-                  <div key={task.id} className="rounded-3xl border border-white/10 bg-white/5 p-3">
-                    <p className="font-medium text-white">{task.title}</p>
-                    <p className="text-xs text-white/50">{task.category} • {task.priority}</p>
-                  </div>
-                ))}
+                {selectedTasks.map((task) => {
+                  const linkedGoal = goals.find((goal) => goal.id === task.goalId)
+                  return (
+                    <div key={task.id} className="rounded-3xl border border-white/10 bg-white/5 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="font-medium text-white">{task.title}</p>
+                        <span className={`rounded-full px-2 py-1 text-[11px] uppercase tracking-[0.2em] ${task.priority === 'high' ? 'bg-accent-pink/10 text-accent-pink' : task.priority === 'medium' ? 'bg-accent-orange/10 text-accent-orange' : 'bg-white/10 text-white/50'}`}>
+                          {task.priority}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-white/50">{task.category}</p>
+                      {linkedGoal && (
+                        <p className="mt-2 text-xs text-accent-blue/80">Goal: {linkedGoal.title}</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {selectedPreviewTask && (
+              <div className="mt-6 rounded-3xl border border-accent-blue/20 bg-accent-blue/5 p-4">
+                <p className="text-xs uppercase tracking-[0.3em] text-accent-blue/50">Linked Task Preview</p>
+                <p className="mt-2 text-lg font-semibold text-white">{selectedPreviewTask.title}</p>
+                <p className="mt-1 text-xs text-white/50">{selectedPreviewTask.category} • {selectedPreviewTask.priority}</p>
+              </div>
+            )}
+            {selectedPreviewGoal && (
+              <div className="mt-6 rounded-3xl border border-accent-pink/20 bg-accent-pink/5 p-4">
+                <p className="text-xs uppercase tracking-[0.3em] text-accent-pink/50">Linked Goal Preview</p>
+                <p className="mt-2 text-lg font-semibold text-white">{selectedPreviewGoal.title}</p>
+                <p className="mt-1 text-xs text-white/50">{Math.round((selectedPreviewGoal.progress / Math.max(selectedPreviewGoal.target, 1)) * 100)}% complete</p>
               </div>
             )}
           </div>
@@ -331,6 +394,34 @@ export function CalendarPage(): JSX.Element {
                   onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })}
                   className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
                 />
+              </label>
+
+              <label className="space-y-2 text-sm text-white/60">
+                <span>Link Task</span>
+                <select
+                  value={eventForm.taskId ?? ''}
+                  onChange={(e) => setEventForm({ ...eventForm, taskId: e.target.value ? Number(e.target.value) : undefined })}
+                  className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+                >
+                  <option value="">None</option>
+                  {tasks.map((task) => (
+                    <option key={task.id} value={task.id}>{task.title}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-2 text-sm text-white/60">
+                <span>Link Goal</span>
+                <select
+                  value={eventForm.goalId ?? ''}
+                  onChange={(e) => setEventForm({ ...eventForm, goalId: e.target.value ? Number(e.target.value) : undefined })}
+                  className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+                >
+                  <option value="">None</option>
+                  {goals.map((goal) => (
+                    <option key={goal.id} value={goal.id}>{goal.title}</option>
+                  ))}
+                </select>
               </label>
             </div>
 

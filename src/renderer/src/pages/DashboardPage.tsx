@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { GlassCard } from '@renderer/components/ui/GlassCard'
@@ -13,8 +13,16 @@ import {
   getCompletionPercent,
   getMissionLegendDistance,
   calculateCGPA,
+  calculateGoalScore,
   type Task
 } from '@renderer/stores/appStore'
+import {
+  generateDailyInsight,
+  generateWeeklyInsight,
+  generateAchievementHighlight,
+  generateImprovementOpportunity,
+  generateMissionRecommendation
+} from '@renderer/lib/aiCoach'
 
 // quickActions removed — using explicit action handlers in UI
 
@@ -46,12 +54,23 @@ export function DashboardPage(): JSX.Element {
     goals,
     addTask
   } = useAppStore()
+  const totalPomodoros = usePomodoroStore((state) => state.sessions.filter((s) => s.type === 'focus').length)
   const pomodoroStart = usePomodoroStore((s) => s.start)
   const greeting = getGreeting()
   const completionPercent = getCompletionPercent(tasks)
   const todayKey = new Date().toISOString().slice(0, 10)
   const todaysPendingTasks = tasks.filter((task) => !task.completed && task.dueDate === todayKey)
   const activeGoals = goals.filter((goal) => !goal.completed)
+  const overdueGoalsCount = activeGoals.filter((goal) => {
+    const deadline = new Date(goal.deadline)
+    return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now()
+  }).length
+  const atRiskGoalsCount = activeGoals.filter((goal) => {
+    const deadline = new Date(goal.deadline)
+    if (Number.isNaN(deadline.getTime())) return false
+    const daysLeft = Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    return daysLeft > 0 && daysLeft <= 3
+  }).length
   const upcomingEvents = events
     .slice()
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
@@ -140,6 +159,21 @@ export function DashboardPage(): JSX.Element {
       : 'Maintain your streak to lock in momentum'
   ]
 
+  const unlockedAchievements = useMemo(
+    () => achievements.filter((achievement) => achievement.unlocked),
+    [achievements]
+  )
+  const lockedAchievements = useMemo(
+    () => achievements.filter((achievement) => !achievement.unlocked),
+    [achievements]
+  )
+
+  const latestAchievement = unlockedAchievements[unlockedAchievements.length - 1]
+  const nextAchievement = lockedAchievements.slice().sort((a, b) => b.progress - a.progress)[0]
+  const achievementsCompletionPercent = achievements.length > 0
+    ? Math.round((unlockedAchievements.length / achievements.length) * 100)
+    : 0
+
   const missionStatus =
     missionProbability < 40
       ? 'Danger Zone'
@@ -148,6 +182,57 @@ export function DashboardPage(): JSX.Element {
         : missionProbability < 80
           ? 'Strong Progress'
           : 'Mission 9+ Locked In'
+
+  const aiCoachSignals = useMemo(() => ({
+    productivityScore,
+    missionProbability,
+    focusScore,
+    taskScore,
+    englishScore,
+    roboticsScore,
+    cgpaScore,
+    goalScore: calculateGoalScore(goals),
+    currentStreak,
+    totalTasks: tasks.length,
+    completedTasks,
+    totalGoals: goals.length,
+    completedGoals: goals.filter((goal) => goal.completed).length,
+    overdueGoals: overdueGoalsCount,
+    atRiskGoals: atRiskGoalsCount,
+    totalPomodoros,
+    focusHoursToday,
+    dailyFocusGoal,
+    activeCGPA
+  }), [
+    productivityScore,
+    missionProbability,
+    focusScore,
+    taskScore,
+    englishScore,
+    roboticsScore,
+    cgpaScore,
+    goals,
+    currentStreak,
+    tasks.length,
+    completedTasks,
+    overdueGoalsCount,
+    atRiskGoalsCount,
+    totalPomodoros,
+    focusHoursToday,
+    dailyFocusGoal,
+    activeCGPA
+  ])
+
+  const [dailyInsight, weeklyInsight, achievementHighlight, improvementOpportunity, missionRecommendation] = useMemo(
+    () => [
+      generateDailyInsight(aiCoachSignals),
+      generateWeeklyInsight(aiCoachSignals),
+      generateAchievementHighlight(aiCoachSignals),
+      generateImprovementOpportunity(aiCoachSignals),
+      generateMissionRecommendation(aiCoachSignals)
+    ],
+    [aiCoachSignals]
+  )
 
   let rank = 'Bronze'
 
@@ -160,37 +245,6 @@ export function DashboardPage(): JSX.Element {
   } else if (productivityScore >= 40) {
     rank = 'Silver'
   }
-  let coachMessage = 'Keep building momentum today.'
-  let coachPriority = 'Balanced'
-  let coachRecommendation = 'Stay consistent and defend your streak.'
-
-  if (focusScore < 40) {
-    coachMessage = 'Increase Pomodoro sessions today.'
-    coachPriority = 'High Priority'
-    coachRecommendation = 'Add one focused session to build momentum.'
-  } else if (englishScore < 60) {
-    coachMessage = 'Spend 20 minutes reading.'
-    coachPriority = 'Medium Priority'
-    coachRecommendation = 'Log a short English practice session.'
-  } else if (roboticsScore < 50) {
-    coachMessage = 'Complete one learning session.'
-    coachPriority = 'Medium Priority'
-    coachRecommendation = 'Spend time on Robotics/AI skill growth.'
-  } else if (cgpaScore < 80) {
-    coachMessage = 'Increase study consistency.'
-    coachPriority = 'High Priority'
-    coachRecommendation = 'Review your Mission 9+ study plan.'
-  } else if (taskScore < 70) {
-    coachMessage = 'Finish pending tasks to stay ahead.'
-    coachPriority = 'Medium Priority'
-    coachRecommendation = 'Clear your top task list before the end of today.'
-  }
-
-  const coachTasks = [
-    completedTasks < tasks.length ? 'Complete your highest priority task' : 'Review your task list',
-    focusScore < 100 ? 'Finish a focus session' : 'Maintain your streak',
-    roboticsScore < 80 ? 'Work on Robotics/AI practice' : 'Keep up your Robotics flow'
-  ]
 
   const navigate = useNavigate()
 
@@ -209,6 +263,15 @@ export function DashboardPage(): JSX.Element {
   const deadlines = deadlinesRaw.filter((d): d is DeadlineItem => Boolean(d.date)).sort((a, b) => a.date.localeCompare(b.date))
 
   const upcomingDeadlines = deadlines.slice(0, 5)
+
+  const todayTasks = tasks.filter((task) => !task.completed && task.dueDate === todayKey)
+  const overdueTasks = tasks.filter((task) => !task.completed && task.dueDate && task.dueDate < todayKey)
+  const upcomingTasks = tasks
+    .filter((task) => !task.completed && task.dueDate && task.dueDate > todayKey)
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+    .slice(0, 5)
+  const todayEvents = events.filter((event) => event.date === todayKey)
+  const getGoalTitle = (goalId?: number) => goals.find((goal) => goal.id === goalId)?.title
 
   const daysLeft = (dateStr: string): number => {
     const d = new Date(dateStr)
@@ -324,14 +387,47 @@ export function DashboardPage(): JSX.Element {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
-          {achievements.slice(0, 3).map((achievement) => (
+          <GlassCard hover>
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-white/50">Achievement Snapshot</p>
+                  <h3 className="mt-2 text-xl font-semibold text-white">Latest Unlock</h3>
+                </div>
+                <div className="rounded-3xl bg-white/10 px-3 py-2 text-sm text-white/70">{achievementsCompletionPercent}%</div>
+              </div>
+
+              {latestAchievement ? (
+                <div>
+                  <p className="text-5xl">{latestAchievement.icon}</p>
+                  <p className="mt-4 text-lg font-semibold text-white">{latestAchievement.title}</p>
+                  <p className="mt-2 text-sm text-white/60">{latestAchievement.description}</p>
+                </div>
+              ) : (
+                <p className="text-sm text-white/60">No achievements unlocked yet. Start with your first focus session.</p>
+              )}
+
+              <div className="mt-5 rounded-3xl bg-white/5 p-4">
+                <p className="text-xs uppercase tracking-wider text-white/50">Next Milestone</p>
+                <p className="mt-2 font-semibold text-white">{nextAchievement?.title ?? 'All achievements unlocked'}</p>
+                <p className="mt-2 text-sm text-white/60">{nextAchievement?.description ?? 'You are at full completion.'}</p>
+                {nextAchievement && (
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple" style={{ width: `${nextAchievement.progress}%` }} />
+                  </div>
+                )}
+              </div>
+            </div>
+          </GlassCard>
+
+          {achievements.slice(0, 2).map((achievement) => (
             <GlassCard key={achievement.id} hover>
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs uppercase tracking-wider text-white/50">{achievement.unlocked ? 'Unlocked' : 'Progress'}</p>
                   <h3 className="mt-2 text-xl font-semibold text-white">{achievement.title}</h3>
                 </div>
-                <div className={`h-10 w-10 rounded-full ${achievement.unlocked ? 'bg-accent-green/20 text-accent-green' : 'bg-white/10 text-white/50'} flex items-center justify-center`}>✓</div>
+                <div className={`h-10 w-10 rounded-full ${achievement.unlocked ? 'bg-accent-green/20 text-accent-green' : 'bg-white/10 text-white/50'} flex items-center justify-center`}>{achievement.icon}</div>
               </div>
               <p className="mt-3 text-sm text-white/60">{achievement.description}</p>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
@@ -408,27 +504,89 @@ export function DashboardPage(): JSX.Element {
         </GlassCard>
 
         <GlassCard hover>
-          <h3 className="mb-3 text-lg font-semibold text-white">Today's Agenda</h3>
-          <p className="text-sm text-white/50">Events and due tasks for today</p>
-          <div className="mt-3 space-y-2">
-            {upcomingEvents.filter(e => e.date === new Date().toISOString().slice(0, 10)).length === 0 && todaysPendingTasks.length === 0 ? (
-              <p className="text-sm text-white/50">No items for today.</p>
-            ) : (
-              <>
-                {upcomingEvents.filter(e => e.date === new Date().toISOString().slice(0, 10)).map(ev => (
-                  <div key={ev.id} className="rounded-2xl bg-white/5 p-3">
-                    <p className="text-sm font-semibold text-white">{ev.title}</p>
-                    <p className="text-xs text-white/50">{ev.time}</p>
-                  </div>
-                ))}
-                {todaysPendingTasks.map((t) => (
-                  <div key={t.id} className="rounded-2xl bg-white/5 p-3">
-                    <p className="text-sm font-semibold text-white">{t.title}</p>
-                    <p className="text-xs text-white/50">{t.category}</p>
-                  </div>
-                ))}
-              </>
+          <h3 className="mb-3 text-lg font-semibold text-white">Planning Center</h3>
+          <p className="text-sm text-white/50">A unified view of today, overdue, and upcoming priorities.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-3xl bg-white/5 p-3">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Today</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{todayTasks.length}</p>
+              <p className="mt-1 text-xs text-white/50">Due today</p>
+            </div>
+            <div className="rounded-3xl bg-white/5 p-3">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Overdue</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{overdueTasks.length}</p>
+              <p className="mt-1 text-xs text-white/50">Tasks behind schedule</p>
+            </div>
+            <div className="rounded-3xl bg-white/5 p-3">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Upcoming</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{upcomingTasks.length}</p>
+              <p className="mt-1 text-xs text-white/50">Next 5 tasks</p>
+            </div>
+          </div>
+          <div className="mt-4 space-y-3">
+            {todayEvents.length > 0 && (
+              <div className="rounded-3xl bg-white/5 p-3">
+                <p className="text-xs uppercase tracking-[0.35em] text-white/50">Today's events</p>
+                <div className="mt-3 space-y-2">
+                  {todayEvents.map((event) => (
+                    <div key={event.id} className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-white">{event.title}</p>
+                          <p className="text-xs text-white/50">{event.time}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {event.taskId && <span className="rounded-full bg-accent-blue/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-accent-blue">Task link</span>}
+                          {event.goalId && <span className="rounded-full bg-accent-pink/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-accent-pink">Goal link</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
+
+            <div className="rounded-3xl bg-white/5 p-3">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Tasks due today</p>
+              {todayTasks.length === 0 ? (
+                <p className="mt-3 text-sm text-white/50">No tasks scheduled for today.</p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {todayTasks.map((task) => (
+                    <div key={task.id} className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-white">{task.title}</p>
+                        <span className={`rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.2em] ${priorityColors[task.priority]}`}>
+                          {task.priority}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-white/50">{task.category}{task.goalId ? ` • Goal: ${getGoalTitle(task.goalId)}` : ''}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl bg-white/5 p-3">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Upcoming tasks</p>
+              {upcomingTasks.length === 0 ? (
+                <p className="mt-3 text-sm text-white/50">No upcoming tasks set.</p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {upcomingTasks.map((task) => (
+                    <div key={task.id} className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-white">{task.title}</p>
+                        <span className={`rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.2em] ${priorityColors[task.priority]}`}>
+                          {task.priority}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-white/50">Due {task.dueDate} {task.goalId ? `• Goal: ${getGoalTitle(task.goalId)}` : ''}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </GlassCard>
       </div>
@@ -556,32 +714,28 @@ export function DashboardPage(): JSX.Element {
           </div>
 
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-white">
-              AI Coach
-            </h3>
+            <h3 className="text-lg font-semibold text-white">AI Coach</h3>
+            <p className="mt-2 text-white/70">Personalized recommendations based on your productivity, goals, and momentum.</p>
 
-            <p className="mt-2 text-white/70">
-              {coachMessage}
-            </p>
-
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-[11px] uppercase tracking-widest text-white/40">Priority</p>
-              <p className="mt-2 text-sm font-semibold text-white">{coachPriority}</p>
-              <p className="mt-4 text-[13px] text-white/60">{coachRecommendation}</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[dailyInsight, weeklyInsight, achievementHighlight, improvementOpportunity].map((insight) => (
+                <div key={insight.title} className="rounded-3xl border border-white/10 bg-white/5 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs uppercase tracking-[0.35em] text-white/50">{insight.priority}</p>
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${insight.priority === 'high' ? 'bg-accent-pink/15 text-accent-pink' : insight.priority === 'medium' ? 'bg-accent-orange/15 text-accent-orange' : 'bg-white/10 text-white/50'}`}>
+                      {insight.priority.toUpperCase()}
+                    </span>
+                  </div>
+                  <h4 className="mt-3 text-sm font-semibold text-white">{insight.title}</h4>
+                  <p className="mt-2 text-sm text-white/60">{insight.message}</p>
+                </div>
+              ))}
             </div>
 
-            <p className="mt-4 text-sm text-white/50">Today's priority:</p>
-
-            <ul className="mt-2 space-y-1 text-sm text-white/70">
-              {coachTasks.map((task) => (
-                <li key={task}>• {task}</li>
-              ))}
-            </ul>
-
-            <div className="mt-4 rounded-xl bg-accent-blue/10 p-3">
-              <p className="text-sm text-accent-blue">
-                Productivity Score: {productivityScore}/100
-              </p>
+            <div className="mt-5 rounded-3xl border border-white/10 bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Mission Recommendation</p>
+              <p className="mt-3 text-sm font-semibold text-white">{missionRecommendation.title}</p>
+              <p className="mt-2 text-sm text-white/60">{missionRecommendation.message}</p>
             </div>
           </div>
         </div>

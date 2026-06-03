@@ -51,8 +51,23 @@ export interface Achievement {
   id: string
   title: string
   description: string
+  icon: string
   unlocked: boolean
   progress: number
+}
+
+export interface Workout {
+  id: number
+  name: string
+  category: 'Strength' | 'Cardio' | 'Walking' | 'Cycling' | 'Yoga' | 'Sports' | 'Custom'
+  duration: number
+  intensity: 'low' | 'medium' | 'high'
+  date: string
+}
+
+export interface BodyMetrics {
+  weight: number
+  height: number
 }
 
 type ActivityType = 'focus' | 'english' | 'robotics' | 'fitness'
@@ -83,6 +98,14 @@ interface AppState {
   fitnessDays: number
   fitnessStreak: number
   fitnessLastCompletedDate: string
+  fitnessScore: number
+  hydrationGlasses: number
+  hydrationTarget: number
+  hydrationStreak: number
+  lastHydrationDate: string
+  bodyMetrics: BodyMetrics
+  workouts: Workout[]
+  caloriesBurned: number
 
   events: Event[]
   goals: Goal[]
@@ -101,6 +124,13 @@ interface AppState {
   setRoboticsHours: (hours: number) => void
   setRoboticsGoalHours: (hours: number) => void
   completeFitnessSession: () => void
+  addWorkout: (name: string, category: Workout['category'], duration: number, intensity: Workout['intensity']) => void
+  deleteWorkout: (id: number) => void
+  addHydrationGlass: () => void
+  removeHydrationGlass: () => void
+  setBodyMetrics: (weight: number, height: number) => void
+  calculateFitnessScore: () => number
+  refreshFitnessAchievements: () => void
 
   setMission: (mission: string) => void
   addTask: (title: string, category?: string, priority?: Task['priority'], dueDate?: string, goalId?: number) => void
@@ -141,6 +171,7 @@ const initialAchievements: Achievement[] = [
     id: 'first-focus-session',
     title: 'First Focus Session',
     description: 'Complete your first focus session.',
+    icon: '⚡',
     unlocked: false,
     progress: 0
   },
@@ -148,6 +179,7 @@ const initialAchievements: Achievement[] = [
     id: 'five-focus-hours',
     title: '5 Focus Hours',
     description: 'Accumulate five focus hours.',
+    icon: '⏱',
     unlocked: false,
     progress: 0
   },
@@ -155,48 +187,47 @@ const initialAchievements: Achievement[] = [
     id: 'ten-focus-hours',
     title: '10 Focus Hours',
     description: 'Reach ten focus hours.',
+    icon: '🕒',
     unlocked: false,
     progress: 0
   },
   {
-    id: 'hundred-vocab',
-    title: '100 Vocabulary Words',
-    description: 'Learn one hundred vocabulary words.',
+    id: 'first-completed-goal',
+    title: 'First Completed Goal',
+    description: 'Finish your first goal milestone.',
+    icon: '🏁',
     unlocked: false,
     progress: 0
   },
   {
-    id: 'five-hundred-vocab',
-    title: '500 Vocabulary Words',
-    description: 'Master five hundred vocabulary words.',
+    id: 'five-completed-goals',
+    title: '5 Completed Goals',
+    description: 'Complete five goals.',
+    icon: '🎯',
     unlocked: false,
     progress: 0
   },
   {
-    id: 'robotics-beginner',
-    title: 'Robotics Beginner',
-    description: 'Complete five hours of Robotics training.',
+    id: 'seven-day-streak',
+    title: '7 Day Streak',
+    description: 'Keep your streak alive for 7 days.',
+    icon: '🔥',
     unlocked: false,
     progress: 0
   },
   {
-    id: 'robotics-explorer',
-    title: 'Robotics Explorer',
-    description: 'Complete twenty hours of Robotics training.',
+    id: 'thirty-day-streak',
+    title: '30 Day Streak',
+    description: 'Achieve a 30-day streak.',
+    icon: '🏆',
     unlocked: false,
     progress: 0
   },
   {
-    id: 'fitness-streak-7',
-    title: 'Fitness Streak 7 Days',
-    description: 'Build a 7-day fitness streak.',
-    unlocked: false,
-    progress: 0
-  },
-  {
-    id: 'mission-9-candidate',
-    title: 'Mission 9 Candidate',
-    description: 'Get Mission 9+ ready with CGPA focus.',
+    id: 'mission-9-achiever',
+    title: 'Mission 9+ Achiever',
+    description: 'Reach strong Mission 9+ readiness.',
+    icon: '🚀',
     unlocked: false,
     progress: 0
   },
@@ -204,6 +235,47 @@ const initialAchievements: Achievement[] = [
     id: 'mission-legend',
     title: 'Mission Legend',
     description: 'Achieve top productivity and mission readiness.',
+    icon: '👑',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'hundred-vocab',
+    title: '100 Vocabulary Words',
+    description: 'Learn one hundred vocabulary words.',
+    icon: '📘',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'five-hundred-vocab',
+    title: '500 Vocabulary Words',
+    description: 'Master five hundred vocabulary words.',
+    icon: '📗',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'robotics-beginner',
+    title: 'Robotics Beginner',
+    description: 'Complete five hours of Robotics training.',
+    icon: '🤖',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'robotics-explorer',
+    title: 'Robotics Explorer',
+    description: 'Complete twenty hours of Robotics training.',
+    icon: '🛠️',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'fitness-streak-7',
+    title: 'Fitness Streak 7 Days',
+    description: 'Build a 7-day fitness streak.',
+    icon: '💪',
     unlocked: false,
     progress: 0
   }
@@ -219,6 +291,7 @@ function buildAchievements(state: AppState): Achievement[] {
   )
   const roboticsScore = state.roboticsGoalHours > 0 ? Math.round(Math.min((state.roboticsHours / state.roboticsGoalHours) * 100, 100)) : 0
   const goalScore = calculateGoalScore(state.goals)
+  const completedGoals = state.goals.filter((goal) => goal.completed).length
   const productivityScore = Math.round(
     (focusScore * 0.25 +
       taskScore * 0.25 +
@@ -227,12 +300,19 @@ function buildAchievements(state: AppState): Achievement[] {
       cgpaScore * 0.15 +
       goalScore * 0.1) / 1.1
   )
+  const missionProbability = Math.round(
+    cgpaScore * 0.6 +
+    focusScore * 0.2 +
+    taskScore * 0.1 +
+    englishScore * 0.1
+  )
 
   return [
     {
       id: 'first-focus-session',
       title: 'First Focus Session',
       description: 'Complete your first focus session.',
+      icon: '⚡',
       unlocked: state.totalFocusHours >= 0.1,
       progress: Math.min(100, Math.round((state.totalFocusHours / 1) * 100))
     },
@@ -240,6 +320,7 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'five-focus-hours',
       title: '5 Focus Hours',
       description: 'Accumulate five focus hours.',
+      icon: '⏱',
       unlocked: state.totalFocusHours >= 5,
       progress: Math.min(100, Math.round((state.totalFocusHours / 5) * 100))
     },
@@ -247,13 +328,63 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'ten-focus-hours',
       title: '10 Focus Hours',
       description: 'Reach ten focus hours.',
+      icon: '🕒',
       unlocked: state.totalFocusHours >= 10,
       progress: Math.min(100, Math.round((state.totalFocusHours / 10) * 100))
+    },
+    {
+      id: 'first-completed-goal',
+      title: 'First Completed Goal',
+      description: 'Finish your first goal milestone.',
+      icon: '🏁',
+      unlocked: completedGoals >= 1,
+      progress: Math.min(100, Math.round((completedGoals / 1) * 100))
+    },
+    {
+      id: 'five-completed-goals',
+      title: '5 Completed Goals',
+      description: 'Complete five goals.',
+      icon: '🎯',
+      unlocked: completedGoals >= 5,
+      progress: Math.min(100, Math.round((completedGoals / 5) * 100))
+    },
+    {
+      id: 'seven-day-streak',
+      title: '7 Day Streak',
+      description: 'Keep your streak alive for 7 days.',
+      icon: '🔥',
+      unlocked: state.currentStreak >= 7,
+      progress: Math.min(100, Math.round((state.currentStreak / 7) * 100))
+    },
+    {
+      id: 'thirty-day-streak',
+      title: '30 Day Streak',
+      description: 'Achieve a 30-day streak.',
+      icon: '🏆',
+      unlocked: state.currentStreak >= 30,
+      progress: Math.min(100, Math.round((state.currentStreak / 30) * 100))
+    },
+    {
+      id: 'mission-9-achiever',
+      title: 'Mission 9+ Achiever',
+      description: 'Reach strong Mission 9+ readiness.',
+      icon: '🚀',
+      unlocked: missionProbability >= 80,
+      progress: Math.min(100, missionProbability)
+    },
+    {
+      id: 'mission-legend',
+      title: 'Mission Legend',
+      description: 'Achieve top productivity and mission readiness.',
+      icon: '👑',
+      unlocked: productivityScore >= 95,
+      progress: Math.min(100, productivityScore)
     },
     {
       id: 'hundred-vocab',
       title: '100 Vocabulary Words',
       description: 'Learn one hundred vocabulary words.',
+      icon: '📘',
       unlocked: state.vocabularyWords >= 100,
       progress: Math.min(100, Math.round((state.vocabularyWords / 100) * 100))
     },
@@ -261,6 +392,7 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'five-hundred-vocab',
       title: '500 Vocabulary Words',
       description: 'Master five hundred vocabulary words.',
+      icon: '📗',
       unlocked: state.vocabularyWords >= 500,
       progress: Math.min(100, Math.round((state.vocabularyWords / 500) * 100))
     },
@@ -268,6 +400,7 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'robotics-beginner',
       title: 'Robotics Beginner',
       description: 'Complete five hours of Robotics training.',
+      icon: '🤖',
       unlocked: state.roboticsHours >= 5,
       progress: Math.min(100, Math.round((state.roboticsHours / 5) * 100))
     },
@@ -275,6 +408,7 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'robotics-explorer',
       title: 'Robotics Explorer',
       description: 'Complete twenty hours of Robotics training.',
+      icon: '🛠️',
       unlocked: state.roboticsHours >= 20,
       progress: Math.min(100, Math.round((state.roboticsHours / 20) * 100))
     },
@@ -282,22 +416,9 @@ function buildAchievements(state: AppState): Achievement[] {
       id: 'fitness-streak-7',
       title: 'Fitness Streak 7 Days',
       description: 'Build a 7-day fitness streak.',
+      icon: '💪',
       unlocked: state.fitnessStreak >= 7,
       progress: Math.min(100, Math.round((state.fitnessStreak / 7) * 100))
-    },
-    {
-      id: 'mission-9-candidate',
-      title: 'Mission 9 Candidate',
-      description: 'Get Mission 9+ ready with CGPA focus.',
-      unlocked: cgpaScore >= 95,
-      progress: Math.min(100, cgpaScore)
-    },
-    {
-      id: 'mission-legend',
-      title: 'Mission Legend',
-      description: 'Achieve top productivity and mission readiness.',
-      unlocked: productivityScore >= 95,
-      progress: Math.min(100, productivityScore)
     }
   ]
 }

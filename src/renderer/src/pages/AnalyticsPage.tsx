@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -14,6 +14,13 @@ import {
 } from '@renderer/stores/appStore'
 import { useAppStore, calculateCGPA } from '@renderer/stores/appStore'
 import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
+import {
+  getTopRecommendation,
+  getStrongestArea,
+  getWeakestArea,
+  getMissionPrediction,
+  getProductivityCommentary
+} from '@renderer/lib/aiCoach'
 
 type Period = 'daily' | 'weekly' | 'monthly' | 'yearly'
 
@@ -42,12 +49,24 @@ export function AnalyticsPage(): JSX.Element {
   const roboticsHours = useAppStore((state) => state.roboticsHours)
   const roboticsGoalHours = useAppStore((state) => state.roboticsGoalHours)
   const subjects = useAppStore((state) => state.subjects)
+  const goals = useAppStore((state) => state.goals)
   const cgpaGoal = useAppStore((state) => state.cgpaGoal)
   const currentStreak = useAppStore((state) => state.currentStreak)
   const enteredCGPA = useAppStore((state) => state.currentCGPA)
-  const achievementCount = useAppStore((state) => state.achievements.filter((achievement) => achievement.unlocked).length)
+  const achievements = useAppStore((state) => state.achievements)
+  const achievementCount = achievements.filter((achievement) => achievement.unlocked).length
 
   const activeCGPA = enteredCGPA > 0 ? enteredCGPA : calculateCGPA(subjects)
+  const todayKey = new Date().toISOString().slice(0, 10)
+  const overdueTaskCount = tasks.filter((task) => !task.completed && task.dueDate && task.dueDate < todayKey).length
+  const goalLinkedTaskCount = tasks.filter((task) => task.goalId != null).length
+  const orderedDeadlines = [
+    ...tasks.filter((task) => task.dueDate).map((task) => ({ type: 'task' as const, title: task.title, date: task.dueDate! })),
+    ...goals.filter((goal) => goal.deadline).map((goal) => ({ type: 'goal' as const, title: goal.title, date: goal.deadline }))
+  ]
+    .filter((item) => !Number.isNaN(new Date(item.date).getTime()))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const nextDeadline = orderedDeadlines[0]
   const totalPomodoros = usePomodoroStore(
     (state) => state.sessions.filter((s) => s.type === 'focus').length
   )
@@ -84,6 +103,74 @@ export function AnalyticsPage(): JSX.Element {
     englishScore * 0.1
   )
 
+  const overdueGoals = goals.filter((goal) => {
+    const deadline = new Date(goal.deadline)
+    return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now() && !goal.completed
+  }).length
+
+  const atRiskGoals = goals.filter((goal) => {
+    const deadline = new Date(goal.deadline)
+    if (Number.isNaN(deadline.getTime()) || goal.completed) return false
+    const daysLeft = Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    return daysLeft > 0 && daysLeft <= 3
+  }).length
+
+  const completedGoals = goals.filter((goal) => goal.completed).length
+
+  const aiCoachSignals = useMemo(
+    () => ({
+      productivityScore: Math.round(
+        focusScore * 0.25 +
+        taskScore * 0.25 +
+        englishScore * 0.2 +
+        roboticsScore * 0.15 +
+        cgpaScore * 0.15
+      ),
+      missionProbability,
+      focusScore,
+      taskScore,
+      englishScore,
+      roboticsScore,
+      cgpaScore,
+      goalScore: 0,
+      currentStreak,
+      totalTasks: tasks.length,
+      completedTasks,
+      totalGoals: goals.length,
+      completedGoals,
+      overdueGoals,
+      atRiskGoals,
+      totalPomodoros,
+      focusHoursToday,
+      dailyFocusGoal,
+      activeCGPA
+    }), [
+    focusScore,
+    taskScore,
+    englishScore,
+    roboticsScore,
+    cgpaScore,
+    missionProbability,
+    currentStreak,
+    tasks.length,
+    completedTasks,
+    goals.length,
+    completedGoals,
+    overdueGoals,
+    atRiskGoals,
+    totalPomodoros,
+    focusHoursToday,
+    dailyFocusGoal,
+    activeCGPA
+  ]
+  )
+
+  const topRecommendation = useMemo(() => getTopRecommendation(aiCoachSignals), [aiCoachSignals])
+  const strongestArea = useMemo(() => getStrongestArea(aiCoachSignals), [aiCoachSignals])
+  const weakestArea = useMemo(() => getWeakestArea(aiCoachSignals), [aiCoachSignals])
+  const missionPrediction = useMemo(() => getMissionPrediction(aiCoachSignals), [aiCoachSignals])
+  const productivityCommentary = useMemo(() => getProductivityCommentary(aiCoachSignals), [aiCoachSignals])
+
   const dailyChartData = [
     {
       time: 'Today',
@@ -93,6 +180,10 @@ export function AnalyticsPage(): JSX.Element {
   ]
 
   const focusQuality = Math.round((focusScore + taskScore + englishScore) / 3)
+  const achievementCompletionPercent = achievements.length > 0 ? Math.round((achievementCount / achievements.length) * 100) : 0
+  const nearestAchievement = achievements
+    .filter((achievement) => !achievement.unlocked)
+    .sort((a, b) => b.progress - a.progress)[0]
   const performanceChartData = [
     { label: 'Focus', value: focusScore },
     { label: 'Tasks', value: taskScore },
@@ -135,6 +226,61 @@ export function AnalyticsPage(): JSX.Element {
         <StatCard label="Robotics Score" value={roboticsScore} suffix="%" accent="from-accent-orange/20 to-accent-pink/20" delay={0.3} />
         <StatCard label="Mission Probability" value={missionProbability} suffix="%" accent="from-accent-cyan/20 to-accent-blue/20" delay={0.4} />
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <GlassCard>
+          <h3 className="mb-3 text-lg font-semibold text-white">Planning Health</h3>
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Overdue Tasks</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{overdueTaskCount}</p>
+            </div>
+            <div className="rounded-2xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Goal-linked Tasks</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{goalLinkedTaskCount}</p>
+            </div>
+            <div className="rounded-2xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-[0.35em] text-white/50">Next Deadline</p>
+              <p className="mt-2 text-lg font-semibold text-white">
+                {nextDeadline ? `${nextDeadline.title} (${nextDeadline.type === 'task' ? 'Task' : 'Goal'})` : 'No pending deadlines'}
+              </p>
+              <p className="mt-1 text-xs text-white/50">{nextDeadline ? nextDeadline.date : 'All clear'}</p>
+            </div>
+          </div>
+        </GlassCard>
+      </div>
+
+      <GlassCard>
+        <h3 className="mb-4 text-lg font-semibold text-white">AI Insights</h3>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="rounded-3xl bg-white/5 p-4">
+            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Top Recommendation</p>
+            <h4 className="mt-3 text-sm font-semibold text-white">{topRecommendation.title}</h4>
+            <p className="mt-2 text-sm text-white/60">{topRecommendation.message}</p>
+            <span className={`mt-4 inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${topRecommendation.priority === 'high' ? 'bg-accent-pink/15 text-accent-pink' : topRecommendation.priority === 'medium' ? 'bg-accent-orange/15 text-accent-orange' : 'bg-white/10 text-white/50'}`}>
+              {topRecommendation.priority.toUpperCase()}
+            </span>
+          </div>
+          <div className="rounded-3xl bg-white/5 p-4">
+            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Strongest Area</p>
+            <p className="mt-3 text-lg font-semibold text-white">{strongestArea}</p>
+          </div>
+          <div className="rounded-3xl bg-white/5 p-4">
+            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Weakest Area</p>
+            <p className="mt-3 text-lg font-semibold text-white">{weakestArea}</p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-3xl bg-white/5 p-4">
+            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Mission Prediction</p>
+            <p className="mt-3 text-sm text-white/60">{missionPrediction}</p>
+          </div>
+          <div className="rounded-3xl bg-white/5 p-4">
+            <p className="text-xs uppercase tracking-[0.35em] text-white/50">Productivity Commentary</p>
+            <p className="mt-3 text-sm text-white/60">{productivityCommentary}</p>
+          </div>
+        </div>
+      </GlassCard>
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -249,16 +395,20 @@ export function AnalyticsPage(): JSX.Element {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <GlassCard>
-          <h3 className="mb-4 text-lg font-semibold text-white">Performance Summary</h3>
-          <p className="text-sm text-white/60">Your productivity blend across focus, tasks, learning, and fitness signals.</p>
+          <h3 className="mb-4 text-lg font-semibold text-white">Achievement Statistics</h3>
+          <p className="text-sm text-white/60">Track your unlocks, completion rate, and nearest milestone.</p>
           <div className="mt-6 space-y-3">
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <span className="text-sm text-white/70">Achievement unlocks</span>
+              <span className="text-sm text-white/70">Achievements unlocked</span>
               <span className="text-sm font-semibold text-white">{achievementCount}</span>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <span className="text-sm text-white/70">Active streak</span>
-              <span className="text-sm font-semibold text-white">{currentStreak} days</span>
+              <span className="text-sm text-white/70">Completion rate</span>
+              <span className="text-sm font-semibold text-white">{achievementCompletionPercent}%</span>
+            </div>
+            <div className="flex flex-col gap-2 rounded-2xl bg-white/5 px-4 py-3">
+              <span className="text-sm text-white/70">Nearest achievement</span>
+              <span className="text-sm font-semibold text-white">{nearestAchievement?.title ?? 'All achievements unlocked'}</span>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
               <span className="text-sm text-white/70">Focus quality</span>
