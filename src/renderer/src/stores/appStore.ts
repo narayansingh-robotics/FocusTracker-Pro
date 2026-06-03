@@ -81,6 +81,31 @@ export interface BodyMetricEntry extends BodyMetrics {
   date: string
 }
 
+export interface RoboticsCourse {
+  id: number
+  title: string
+  provider: string
+  progress: number
+  completed: boolean
+  certificateLink?: string
+  completionDate?: string
+}
+
+export interface RoboticsSkill {
+  id: number
+  name: string
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert'
+  category?: string
+}
+
+export interface RoboticsProject {
+  id: number
+  title: string
+  description: string
+  status: 'planning' | 'in-progress' | 'completed'
+  category?: string
+}
+
 export interface Settings {
   theme: 'dark' | 'light' | 'system'
   animations: boolean
@@ -110,6 +135,12 @@ interface AppState {
   englishReading: number
   roboticsHours: number
   roboticsGoalHours: number
+  roboticsCourses: RoboticsCourse[]
+  roboticsSkills: RoboticsSkill[]
+  roboticsProjects: RoboticsProject[]
+  roboticsRoadmap: Record<string, boolean>
+  hasPortfolio: boolean
+  hasResume: boolean
   fitnessDays: number
   fitnessStreak: number
   fitnessLastCompletedDate: string
@@ -141,6 +172,17 @@ interface AppState {
   recordFocusMinutes: (minutes: number) => void
   setRoboticsHours: (hours: number) => void
   setRoboticsGoalHours: (hours: number) => void
+  addRoboticsCourse: (course: Omit<RoboticsCourse, 'id' | 'completed'>) => void
+  updateRoboticsCourse: (id: number, progress: number) => void
+  deleteRoboticsCourse: (id: number) => void
+  addRoboticsSkill: (skill: Omit<RoboticsSkill, 'id'>) => void
+  deleteRoboticsSkill: (id: number) => void
+  addRoboticsProject: (project: Omit<RoboticsProject, 'id'>) => void
+  updateRoboticsProject: (id: number, status: RoboticsProject['status']) => void
+  deleteRoboticsProject: (id: number) => void
+  toggleRoboticsRoadmap: (milestone: string) => void
+  togglePortfolio: () => void
+  toggleResume: () => void
   completeFitnessSession: () => void
   addWorkout: (name: string, category: Workout['category'], duration: number, intensity: Workout['intensity'], notes?: string) => void
   deleteWorkout: (id: number) => void
@@ -187,6 +229,9 @@ let nextEventId = 1
 let nextGoalId = 1
 let nextWorkoutId = 1
 let nextBodyMetricId = 1
+let nextRoboticsCourseId = 1
+let nextRoboticsSkillId = 1
+let nextRoboticsProjectId = 1
 
 const getTodayKey = () => new Date().toISOString().slice(0, 10)
 
@@ -540,6 +585,12 @@ export const useAppStore = create<AppState>()(
         englishReading: 0,
         roboticsHours: 0,
         roboticsGoalHours: 10,
+        roboticsCourses: [],
+        roboticsSkills: [],
+        roboticsProjects: [],
+        roboticsRoadmap: {},
+        hasPortfolio: false,
+        hasResume: false,
         fitnessDays: 0,
         fitnessStreak: 0,
         fitnessLastCompletedDate: '',
@@ -748,6 +799,41 @@ export const useAppStore = create<AppState>()(
           refreshAchievements()
         },
 
+        addRoboticsCourse: (course) => set({
+          roboticsCourses: [...get().roboticsCourses, { ...course, id: nextRoboticsCourseId++, completed: course.progress >= 100 }]
+        }),
+        updateRoboticsCourse: (id, progress) => set({
+          roboticsCourses: get().roboticsCourses.map((c) => c.id === id ? { ...c, progress: Math.max(0, Math.min(100, progress)), completed: progress >= 100 } : c)
+        }),
+        deleteRoboticsCourse: (id) => set({
+          roboticsCourses: get().roboticsCourses.filter((c) => c.id !== id)
+        }),
+
+        addRoboticsSkill: (skill) => set({
+          roboticsSkills: [...get().roboticsSkills, { ...skill, id: nextRoboticsSkillId++ }]
+        }),
+        deleteRoboticsSkill: (id) => set({
+          roboticsSkills: get().roboticsSkills.filter((s) => s.id !== id)
+        }),
+
+        addRoboticsProject: (project) => set({
+          roboticsProjects: [...get().roboticsProjects, { ...project, id: nextRoboticsProjectId++ }]
+        }),
+        updateRoboticsProject: (id, status) => set({
+          roboticsProjects: get().roboticsProjects.map((p) => p.id === id ? { ...p, status } : p)
+        }),
+        deleteRoboticsProject: (id) => set({
+          roboticsProjects: get().roboticsProjects.filter((p) => p.id !== id)
+        }),
+
+        toggleRoboticsRoadmap: (milestone) => {
+          const currentRoadmap = get().roboticsRoadmap
+          set({ roboticsRoadmap: { ...currentRoadmap, [milestone]: !currentRoadmap[milestone] } })
+        },
+
+        togglePortfolio: () => set({ hasPortfolio: !get().hasPortfolio }),
+        toggleResume: () => set({ hasResume: !get().hasResume }),
+
         completeFitnessSession: () => {
           const state = get()
           const todayKey = getTodayKey()
@@ -835,7 +921,13 @@ export const useAppStore = create<AppState>()(
           subjects: []
         }),
         resetRobotics: () => set({
-          roboticsHours: 0
+          roboticsHours: 0,
+          roboticsCourses: [],
+          roboticsSkills: [],
+          roboticsProjects: [],
+          roboticsRoadmap: {},
+          hasPortfolio: false,
+          hasResume: false
         }),
         resetGoals: () => set({
           goals: []
@@ -872,6 +964,15 @@ export const useAppStore = create<AppState>()(
         }
         if (state?.bodyMetricHistory?.length) {
           nextBodyMetricId = Math.max(...state.bodyMetricHistory.map((m) => m.id)) + 1
+        }
+        if (state?.roboticsCourses?.length) {
+          nextRoboticsCourseId = Math.max(...state.roboticsCourses.map((c) => c.id)) + 1
+        }
+        if (state?.roboticsSkills?.length) {
+          nextRoboticsSkillId = Math.max(...state.roboticsSkills.map((s) => s.id)) + 1
+        }
+        if (state?.roboticsProjects?.length) {
+          nextRoboticsProjectId = Math.max(...state.roboticsProjects.map((p) => p.id)) + 1
         }
       }
     }
@@ -1017,7 +1118,9 @@ export function calculateTotalXP(state: AppState): number {
   const fitnessXP = state.workouts.length * 50 + state.fitnessStreak * 20
   const focusXP = state.totalFocusHours * 100
   const englishXP = state.vocabularyWords * 2 + state.speakingMinutes * 5 + state.readingPages * 10
-  const roboticsXP = state.roboticsHours * 50
+  const roboticsXP = state.roboticsHours * 50 +
+    (state.roboticsCourses?.filter((c) => c.completed).length || 0) * 50 +
+    (state.roboticsProjects?.filter((p) => p.status === 'completed').length || 0) * 100
   const tasksXP = state.tasks.filter((t) => t.completed).length * 10
   const goalsXP = state.goals.filter((g) => g.completed).length * 200
   const cgpaXP = state.currentCGPA > 8 ? 1000 : (state.currentCGPA > 7 ? 500 : 0)
