@@ -7,33 +7,34 @@ import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { useAppStore, calculateCGPA, type Subject } from '@renderer/stores/appStore'
 
 export function CGPAPage(): JSX.Element {
-  const { cgpaGoal, subjects, addSubject } = useAppStore()
+  const { cgpaGoal, currentCGPA, setCurrentCGPA, setCgpaGoal, subjects, addSubject, currentStreak } = useAppStore()
   const [showAddForm, setShowAddForm] = useState(false)
   const [predictedSGPA, setPredictedSGPA] = useState(9)
 
   const [newSubject, setNewSubject] = useState({ name: '', grade: 0, credits: 3, target: 9 })
 
   const calculatedCGPA = calculateCGPA(subjects)
-  const progressToTarget = cgpaGoal > 0 ? Math.min((calculatedCGPA / cgpaGoal) * 100, 100) : 0
+  const activeCGPA = currentCGPA > 0 ? currentCGPA : calculatedCGPA
+  const progressToTarget = cgpaGoal > 0 ? Math.min((activeCGPA / cgpaGoal) * 100, 100) : 0
 
   const semesterDaysLeft = 45
 
   const requiredSGPA =
-    calculatedCGPA >= cgpaGoal
+    activeCGPA >= cgpaGoal
       ? 0
-      : (cgpaGoal + (cgpaGoal - calculatedCGPA)).toFixed(2)
+      : (cgpaGoal + (cgpaGoal - activeCGPA)).toFixed(2)
 
   const missionProbability =
-    calculatedCGPA >= cgpaGoal
+    activeCGPA >= cgpaGoal
       ? 1
       : Math.max(
         0.1,
-        1 - (cgpaGoal - calculatedCGPA) / cgpaGoal
+        1 - (cgpaGoal - activeCGPA) / cgpaGoal
       )
 
   const predictedCGPA =
     subjects.length > 0
-      ? ((calculatedCGPA + predictedSGPA) / 2).toFixed(2)
+      ? ((activeCGPA + predictedSGPA) / 2).toFixed(2)
       : predictedSGPA.toFixed(2)
 
   function handleAddSubject(): void {
@@ -59,12 +60,15 @@ export function CGPAPage(): JSX.Element {
         <GlassCard className="flex flex-col items-center justify-center text-center">
           <ProgressRing
             value={progressToTarget}
-            label={subjects.length > 0 ? calculatedCGPA.toFixed(2) : '—'}
+            label={activeCGPA.toFixed(2)}
             sublabel="Current CGPA"
             size={140}
           />
           <p className="mt-4 text-sm text-white/50">
             Target: <span className="font-semibold text-accent-green">{cgpaGoal.toFixed(1)}</span>
+          </p>
+          <p className="mt-2 text-sm text-white/60">
+            Streak: <span className="font-semibold text-accent-blue">{currentStreak} days</span>
           </p>
           {subjects.length === 0 && (
             <p className="mt-1 text-xs text-white/30">Add subjects to calculate CGPA</p>
@@ -79,23 +83,37 @@ export function CGPAPage(): JSX.Element {
           <div className="grid gap-4 md:grid-cols-2">
 
             <div className="rounded-xl bg-white/[0.03] p-4">
-              <p className="text-sm text-white/50">Current CGPA</p>
-              <h3 className="mt-2 text-3xl font-bold text-white">
-                {subjects.length > 0 ? calculatedCGPA.toFixed(2) : '0.00'}
-              </h3>
+              <label className="text-sm text-white/50" htmlFor="current-cgpa">Current CGPA</label>
+              <input
+                id="current-cgpa"
+                type="number"
+                min={0}
+                max={10}
+                step={0.01}
+                value={currentCGPA > 0 ? currentCGPA : (subjects.length > 0 ? calculatedCGPA : 0)}
+                onChange={(e) => setCurrentCGPA(parseFloat(e.target.value) || 0)}
+                className="mt-2 w-full rounded-xl border border-glass-border bg-white/5 px-4 py-3 text-3xl font-bold text-white focus:border-accent-blue focus:outline-none"
+              />
             </div>
 
             <div className="rounded-xl bg-white/[0.03] p-4">
-              <p className="text-sm text-white/50">Target CGPA</p>
-              <h3 className="mt-2 text-3xl font-bold text-accent-green">
-                {cgpaGoal.toFixed(2)}
-              </h3>
+              <label className="text-sm text-white/50" htmlFor="target-cgpa">Target CGPA</label>
+              <input
+                id="target-cgpa"
+                type="number"
+                min={0}
+                max={10}
+                step={0.1}
+                value={cgpaGoal}
+                onChange={(e) => setCgpaGoal(parseFloat(e.target.value) || 0)}
+                className="mt-2 w-full rounded-xl border border-glass-border bg-white/5 px-4 py-3 text-3xl font-bold text-accent-green focus:border-accent-blue focus:outline-none"
+              />
             </div>
 
             <div className="rounded-xl bg-white/[0.03] p-4">
               <p className="text-sm text-white/50">Gap Remaining</p>
               <h3 className="mt-2 text-3xl font-bold text-accent-orange">
-                {(Math.max(cgpaGoal - calculatedCGPA, 0)).toFixed(2)}
+                {(Math.max(cgpaGoal - activeCGPA, 0)).toFixed(2)}
               </h3>
             </div>
 
@@ -236,7 +254,7 @@ export function CGPAPage(): JSX.Element {
               </p>
 
               <h3 className="mt-2 text-2xl font-bold text-accent-orange">
-                {(cgpaGoal - calculatedCGPA).toFixed(2)}
+                {(cgpaGoal - activeCGPA).toFixed(2)}
               </h3>
             </div>
 
@@ -252,9 +270,12 @@ export function CGPAPage(): JSX.Element {
         </GlassCard>
 
         <GlassCard className="lg:col-span-3">
-          <h3 className="mb-6 text-lg font-semibold text-white">
+          <h3 className="mb-3 text-lg font-semibold text-white">
             Semester Analytics
           </h3>
+          <p className="mb-6 text-sm text-white/60">
+            Analytics are automatically calculated from your tracked subjects.
+          </p>
 
           <div className="grid gap-4 md:grid-cols-4">
             <div className="rounded-xl bg-white/[0.03] p-4">
@@ -327,7 +348,7 @@ export function CGPAPage(): JSX.Element {
             <EmptyState
               icon="📚"
               title="No subjects added"
-              description="Add your first subject to start tracking grades."
+              description="Click Add Subject, enter credits and target grade, and analytics update automatically."
               action={
                 <button type="button" className="btn-primary text-xs" onClick={() => setShowAddForm(true)}>
                   Add Subject

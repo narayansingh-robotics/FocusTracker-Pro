@@ -3,7 +3,9 @@ import { Layout } from '@renderer/components/Layout'
 import { DashboardPage } from '@renderer/pages/DashboardPage'
 import { CalendarPage } from '@renderer/pages/CalendarPage'
 import { AnalyticsPage } from '@renderer/pages/AnalyticsPage'
+import { AchievementsPage } from '@renderer/pages/AchievementsPage'
 import { CGPAPage } from '@renderer/pages/CGPAPage'
+import { GoalsPage } from '@renderer/pages/GoalsPage'
 import { EnglishTrackerPage } from '@renderer/pages/EnglishTrackerPage'
 import { RoboticsAIPage } from '@renderer/pages/RoboticsAIPage'
 import { FitnessTrackerPage } from '@renderer/pages/FitnessTrackerPage'
@@ -16,7 +18,9 @@ export default function App(): JSX.Element {
         <Route index element={<DashboardPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="achievements" element={<AchievementsPage />} />
         <Route path="cgpa" element={<CGPAPage />} />
+        <Route path="goals" element={<GoalsPage />} />
         <Route path="english" element={<EnglishTrackerPage />} />
         <Route path="robotics" element={<RoboticsAIPage />} />
         <Route path="fitness" element={<FitnessTrackerPage />} />

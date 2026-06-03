@@ -7,6 +7,30 @@ export interface Task {
   completed: boolean
   priority: 'high' | 'medium' | 'low'
   category: string
+  dueDate?: string
+  goalId?: number
+}
+
+export interface Event {
+  id: number
+  title: string
+  description: string
+  date: string
+  time: string
+  category: 'Study' | 'English' | 'Robotics' | 'Fitness' | 'Personal'
+  taskId?: number
+  goalId?: number
+}
+
+export interface Goal {
+  id: number
+  title: string
+  description: string
+  type: 'Academic' | 'CGPA' | 'English' | 'Robotics' | 'Fitness' | 'Personal'
+  target: number
+  progress: number
+  deadline: string
+  completed: boolean
 }
 
 export interface Subject {
@@ -23,98 +47,578 @@ export interface PomodoroSession {
   type: 'focus' | 'break'
 }
 
+export interface Achievement {
+  id: string
+  title: string
+  description: string
+  unlocked: boolean
+  progress: number
+}
+
+type ActivityType = 'focus' | 'english' | 'robotics' | 'fitness'
+
 interface AppState {
   onboardingComplete: boolean
   userName: string
   mission: string
   tasks: Task[]
   cgpaGoal: number
+  currentCGPA: number
   dailyFocusGoal: number
-  streak: number
+  currentStreak: number
+  longestStreak: number
+  lastActiveDate: string
   focusHoursToday: number
+  totalFocusHours: number
   subjects: Subject[]
 
+  vocabularyWords: number
+  speakingMinutes: number
+  readingPages: number
   englishWords: number
   englishSpeaking: number
   englishReading: number
+  roboticsHours: number
+  roboticsGoalHours: number
+  fitnessDays: number
+  fitnessStreak: number
+  fitnessLastCompletedDate: string
 
+  events: Event[]
+  goals: Goal[]
+
+  achievements: Achievement[]
+  achievementNotifications: string[]
+
+  setVocabularyWords: (words: number) => void
+  setSpeakingMinutes: (minutes: number) => void
+  setReadingPages: (pages: number) => void
   setEnglishWords: (words: number) => void
   setEnglishSpeaking: (minutes: number) => void
   setEnglishReading: (pages: number) => void
   setFocusHoursToday: (hours: number) => void
+  recordFocusMinutes: (minutes: number) => void
+  setRoboticsHours: (hours: number) => void
+  setRoboticsGoalHours: (hours: number) => void
+  completeFitnessSession: () => void
 
   setMission: (mission: string) => void
-  addTask: (title: string) => void
+  addTask: (title: string, category?: string, priority?: Task['priority'], dueDate?: string, goalId?: number) => void
+  deleteTask: (id: number) => void
   setCgpaGoal: (goal: number) => void
+  setCurrentCGPA: (cgpa: number) => void
   setDailyFocusGoal: (hours: number) => void
   completeOnboarding: () => void
   toggleTask: (id: number) => void
   addSubject: (subject: Subject) => void
+  addEvent: (event: Omit<Event, 'id'>) => void
+  updateEvent: (event: Event) => void
+  deleteEvent: (id: number) => void
+  addGoal: (goal: Omit<Goal, 'id' | 'completed'>) => void
+  updateGoal: (goal: Goal) => void
+  deleteGoal: (id: number) => void
+  clearAchievementNotifications: () => void
+  refreshAchievements: () => void
+  incrementGoalProgress: (goalId: number, delta: number) => void
+  applyFocusToGoals: (minutes: number) => void
 }
 
 let nextTaskId = 1
+let nextEventId = 1
+let nextGoalId = 1
+
+const getTodayKey = () => new Date().toISOString().slice(0, 10)
+
+const isYesterday = (previous: string, current: string): boolean => {
+  const prevDate = new Date(previous)
+  const nextDay = new Date(prevDate)
+  nextDay.setDate(prevDate.getDate() + 1)
+  return nextDay.toISOString().slice(0, 10) === current
+}
+
+const initialAchievements: Achievement[] = [
+  {
+    id: 'first-focus-session',
+    title: 'First Focus Session',
+    description: 'Complete your first focus session.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'five-focus-hours',
+    title: '5 Focus Hours',
+    description: 'Accumulate five focus hours.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'ten-focus-hours',
+    title: '10 Focus Hours',
+    description: 'Reach ten focus hours.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'hundred-vocab',
+    title: '100 Vocabulary Words',
+    description: 'Learn one hundred vocabulary words.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'five-hundred-vocab',
+    title: '500 Vocabulary Words',
+    description: 'Master five hundred vocabulary words.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'robotics-beginner',
+    title: 'Robotics Beginner',
+    description: 'Complete five hours of Robotics training.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'robotics-explorer',
+    title: 'Robotics Explorer',
+    description: 'Complete twenty hours of Robotics training.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'fitness-streak-7',
+    title: 'Fitness Streak 7 Days',
+    description: 'Build a 7-day fitness streak.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'mission-9-candidate',
+    title: 'Mission 9 Candidate',
+    description: 'Get Mission 9+ ready with CGPA focus.',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'mission-legend',
+    title: 'Mission Legend',
+    description: 'Achieve top productivity and mission readiness.',
+    unlocked: false,
+    progress: 0
+  }
+]
+
+function buildAchievements(state: AppState): Achievement[] {
+  const activeCGPA = state.currentCGPA > 0 ? state.currentCGPA : calculateCGPA(state.subjects)
+  const cgpaScore = state.cgpaGoal > 0 ? Math.round((activeCGPA / state.cgpaGoal) * 100) : 0
+  const focusScore = state.dailyFocusGoal > 0 ? Math.min((state.focusHoursToday / state.dailyFocusGoal) * 100, 100) : 0
+  const taskScore = state.tasks.length > 0 ? Math.round((state.tasks.filter((t) => t.completed).length / state.tasks.length) * 100) : 0
+  const englishScore = Math.round(
+    (Math.min(state.vocabularyWords, 100) + Math.min((state.speakingMinutes / 60) * 100, 100) + Math.min((state.readingPages / 30) * 100, 100)) / 3
+  )
+  const roboticsScore = state.roboticsGoalHours > 0 ? Math.round(Math.min((state.roboticsHours / state.roboticsGoalHours) * 100, 100)) : 0
+  const productivityScore = Math.round(
+    focusScore * 0.25 +
+    taskScore * 0.25 +
+    englishScore * 0.2 +
+    roboticsScore * 0.15 +
+    cgpaScore * 0.15
+  )
+
+  return [
+    {
+      id: 'first-focus-session',
+      title: 'First Focus Session',
+      description: 'Complete your first focus session.',
+      unlocked: state.totalFocusHours >= 0.1,
+      progress: Math.min(100, Math.round((state.totalFocusHours / 1) * 100))
+    },
+    {
+      id: 'five-focus-hours',
+      title: '5 Focus Hours',
+      description: 'Accumulate five focus hours.',
+      unlocked: state.totalFocusHours >= 5,
+      progress: Math.min(100, Math.round((state.totalFocusHours / 5) * 100))
+    },
+    {
+      id: 'ten-focus-hours',
+      title: '10 Focus Hours',
+      description: 'Reach ten focus hours.',
+      unlocked: state.totalFocusHours >= 10,
+      progress: Math.min(100, Math.round((state.totalFocusHours / 10) * 100))
+    },
+    {
+      id: 'hundred-vocab',
+      title: '100 Vocabulary Words',
+      description: 'Learn one hundred vocabulary words.',
+      unlocked: state.vocabularyWords >= 100,
+      progress: Math.min(100, Math.round((state.vocabularyWords / 100) * 100))
+    },
+    {
+      id: 'five-hundred-vocab',
+      title: '500 Vocabulary Words',
+      description: 'Master five hundred vocabulary words.',
+      unlocked: state.vocabularyWords >= 500,
+      progress: Math.min(100, Math.round((state.vocabularyWords / 500) * 100))
+    },
+    {
+      id: 'robotics-beginner',
+      title: 'Robotics Beginner',
+      description: 'Complete five hours of Robotics training.',
+      unlocked: state.roboticsHours >= 5,
+      progress: Math.min(100, Math.round((state.roboticsHours / 5) * 100))
+    },
+    {
+      id: 'robotics-explorer',
+      title: 'Robotics Explorer',
+      description: 'Complete twenty hours of Robotics training.',
+      unlocked: state.roboticsHours >= 20,
+      progress: Math.min(100, Math.round((state.roboticsHours / 20) * 100))
+    },
+    {
+      id: 'fitness-streak-7',
+      title: 'Fitness Streak 7 Days',
+      description: 'Build a 7-day fitness streak.',
+      unlocked: state.fitnessStreak >= 7,
+      progress: Math.min(100, Math.round((state.fitnessStreak / 7) * 100))
+    },
+    {
+      id: 'mission-9-candidate',
+      title: 'Mission 9 Candidate',
+      description: 'Get Mission 9+ ready with CGPA focus.',
+      unlocked: cgpaScore >= 95,
+      progress: Math.min(100, cgpaScore)
+    },
+    {
+      id: 'mission-legend',
+      title: 'Mission Legend',
+      description: 'Achieve top productivity and mission readiness.',
+      unlocked: productivityScore >= 95,
+      progress: Math.min(100, productivityScore)
+    }
+  ]
+}
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
-      onboardingComplete: false,
-      userName: 'Narayan',
-      mission: '',
-      tasks: [],
-      cgpaGoal: 9.0,
-      dailyFocusGoal: 8,
-      streak: 0,
-      focusHoursToday: 0,
-      subjects: [],
+    (set, get) => {
+      const refreshAchievements = () => {
+        const state = get()
+        const achievements = buildAchievements(state)
+        const newUnlocked = achievements.filter(
+          (achievement) =>
+            achievement.unlocked &&
+            !state.achievements.some((stored) => stored.id === achievement.id && stored.unlocked)
+        )
 
-      englishWords: 0,
-      englishSpeaking: 0,
-      englishReading: 0,
-
-      setMission: (mission) => set({ mission }),
-
-      addTask: (title) => {
-        const task: Task = {
-          id: nextTaskId++,
-          title,
-          completed: false,
-          priority: 'medium',
-          category: 'General'
-        }
-        set({ tasks: [...get().tasks, task] })
-      },
-
-      setCgpaGoal: (goal) => set({ cgpaGoal: goal }),
-
-      setDailyFocusGoal: (hours) => set({ dailyFocusGoal: hours }),
-
-      completeOnboarding: () => set({ onboardingComplete: true }),
-
-      toggleTask: (id) =>
         set({
-          tasks: get().tasks.map((t) =>
+          achievements,
+          achievementNotifications: [
+            ...state.achievementNotifications,
+            ...newUnlocked.map((achievement) => `Unlocked: ${achievement.title}`)
+          ].slice(-10)
+        })
+      }
+
+      const updateActivity = (changes: Partial<AppState>, _activity: ActivityType) => {
+        const state = get()
+        const todayKey = getTodayKey()
+        let currentStreak = state.currentStreak
+        let longestStreak = state.longestStreak
+
+        if (state.lastActiveDate !== todayKey) {
+          if (state.lastActiveDate && isYesterday(state.lastActiveDate, todayKey)) {
+            currentStreak += 1
+          } else {
+            currentStreak = 1
+          }
+          longestStreak = Math.max(longestStreak, currentStreak)
+        }
+
+        const nextState = {
+          ...state,
+          ...changes,
+          currentStreak,
+          longestStreak,
+          lastActiveDate: todayKey
+        }
+        const achievements = buildAchievements(nextState)
+        const newUnlocked = achievements.filter(
+          (achievement) =>
+            achievement.unlocked &&
+            !state.achievements.some((stored) => stored.id === achievement.id && stored.unlocked)
+        )
+
+        set({
+          ...changes,
+          currentStreak,
+          longestStreak,
+          lastActiveDate: todayKey,
+          achievements,
+          achievementNotifications: [
+            ...state.achievementNotifications,
+            ...newUnlocked.map((achievement) => `Unlocked: ${achievement.title}`)
+          ].slice(-10)
+        })
+      }
+
+      return {
+        onboardingComplete: false,
+        userName: 'Narayan',
+        mission: '',
+        tasks: [],
+        events: [],
+        goals: [],
+        cgpaGoal: 9.0,
+        dailyFocusGoal: 8,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastActiveDate: '',
+        focusHoursToday: 0,
+        totalFocusHours: 0,
+        currentCGPA: 0,
+        subjects: [],
+
+        vocabularyWords: 0,
+        speakingMinutes: 0,
+        readingPages: 0,
+        englishWords: 0,
+        englishSpeaking: 0,
+        englishReading: 0,
+        roboticsHours: 0,
+        roboticsGoalHours: 10,
+        fitnessDays: 0,
+        fitnessStreak: 0,
+        fitnessLastCompletedDate: '',
+
+        achievements: initialAchievements,
+        achievementNotifications: [],
+
+        setMission: (mission) => set({ mission }),
+
+        addTask: (title, category = 'Personal', priority = 'medium', dueDate = '', goalId) => {
+          const task: Task = {
+            id: nextTaskId++,
+            title,
+            completed: false,
+            priority,
+            category,
+            dueDate,
+            goalId
+          }
+          set({ tasks: [...get().tasks, task] })
+        },
+
+        deleteTask: (id) => {
+          set({ tasks: get().tasks.filter((task) => task.id !== id) })
+          refreshAchievements()
+        },
+
+        setCgpaGoal: (goal) => {
+          set({ cgpaGoal: goal })
+          refreshAchievements()
+        },
+
+        setCurrentCGPA: (cgpa) => {
+          const normalized = Math.max(0, Math.min(10, cgpa))
+          set({ currentCGPA: normalized })
+          refreshAchievements()
+        },
+
+        addEvent: (event) => {
+          set({ events: [...get().events, { ...event, id: nextEventId++ }] })
+        },
+
+        updateEvent: (event) => {
+          set({ events: get().events.map((item) => item.id === event.id ? event : item) })
+        },
+
+        deleteEvent: (id) => {
+          set({ events: get().events.filter((event) => event.id !== id) })
+        },
+
+        addGoal: (goal) => {
+          const normalizedProgress = Math.max(0, Math.min(goal.progress ?? 0, goal.target))
+          const completedFlag = normalizedProgress >= goal.target
+          const newGoal: Goal = {
+            id: nextGoalId++,
+            completed: completedFlag,
+            ...goal,
+            progress: normalizedProgress
+          }
+          set({ goals: [...get().goals, newGoal] })
+          if (completedFlag) {
+            const state = get()
+            set({ achievementNotifications: [...state.achievementNotifications, `Goal completed: ${newGoal.title}`].slice(-10) })
+          }
+        },
+
+        updateGoal: (goal) => {
+          const normalizedProgress = Math.max(0, Math.min(goal.progress, goal.target))
+          const completedFlag = normalizedProgress >= goal.target
+          set({ goals: get().goals.map((item) => item.id === goal.id ? { ...goal, progress: normalizedProgress, completed: completedFlag } : item) })
+          if (completedFlag) {
+            const state = get()
+            set({ achievementNotifications: [...state.achievementNotifications, `Goal completed: ${goal.title}`].slice(-10) })
+          }
+        },
+
+        deleteGoal: (id) => {
+          set({ goals: get().goals.filter((goal) => goal.id !== id) })
+        },
+
+        setDailyFocusGoal: (hours) => {
+          set({ dailyFocusGoal: hours })
+          refreshAchievements()
+        },
+
+        completeOnboarding: () => set({ onboardingComplete: true }),
+
+        toggleTask: (id) => {
+          const state = get()
+          let updatedTasks = state.tasks.map((t) =>
             t.id === id ? { ...t, completed: !t.completed } : t
           )
-        }),
 
-      addSubject: (subject) => set({ subjects: [...get().subjects, subject] }),
+          // detect change for goal progress
+          const toggled = state.tasks.find((t) => t.id === id)
+          if (toggled) {
+            const nowCompleted = !toggled.completed
+            if (toggled.goalId) {
+              const delta = nowCompleted ? 1 : -1
+              updatedTasks = updatedTasks
+              set({
+                tasks: updatedTasks,
+                goals: state.goals.map((g) =>
+                  g.id === toggled.goalId ? { ...g, progress: Math.max(0, g.progress + delta) } : g
+                )
+              })
+              refreshAchievements()
+              return
+            }
+          }
 
-      setEnglishWords: (words) => set({ englishWords: words }),
+          set({ tasks: updatedTasks })
+          refreshAchievements()
+        },
 
-      setEnglishSpeaking: (minutes) =>
-        set({ englishSpeaking: minutes }),
+        incrementGoalProgress: (goalId, delta) => {
+          const state = get()
+          const updated = state.goals.map((g) => {
+            if (g.id !== goalId) return g
+            const nextProgress = Math.max(0, g.progress + delta)
+            const completed = nextProgress >= g.target
+            return { ...g, progress: nextProgress, completed }
+          })
+          set({ goals: updated })
+          const completedGoal = updated.find((g) => g.id === goalId && g.completed)
+          if (completedGoal) {
+            set({ achievementNotifications: [...state.achievementNotifications, `Goal completed: ${completedGoal.title}`].slice(-10) })
+          }
+          refreshAchievements()
+        },
 
-      setEnglishReading: (pages) =>
-        set({ englishReading: pages }),
+        applyFocusToGoals: (minutes) => {
+          const state = get()
+          const typesPriority: Goal['type'][] = ['Academic', 'Robotics', 'English', 'CGPA']
+          // convert minutes into a small progress unit (e.g., 1 unit per 25 minutes)
+          const units = Math.max(0, Math.round(minutes / 25))
+          if (units <= 0) return
 
-      setFocusHoursToday: (hours) =>
-        set({ focusHoursToday: hours })
-    }),
+          for (const type of typesPriority) {
+            const goal = state.goals.find((g) => g.type === type && !g.completed)
+            if (goal) {
+              const updated = state.goals.map((g) => {
+                if (g.id !== goal.id) return g
+                const nextProgress = g.progress + units
+                const completed = nextProgress >= g.target
+                return { ...g, progress: nextProgress, completed }
+              })
+              set({ goals: updated })
+              const completedGoal = updated.find((g) => g.id === goal.id && g.completed)
+              if (completedGoal) {
+                set({ achievementNotifications: [...state.achievementNotifications, `Goal completed: ${completedGoal.title}`].slice(-10) })
+              }
+              refreshAchievements()
+              return
+            }
+          }
+        },
+
+        addSubject: (subject) => {
+          set({ subjects: [...get().subjects, subject] })
+          refreshAchievements()
+        },
+
+        setVocabularyWords: (words) => updateActivity({ vocabularyWords: words }, 'english'),
+
+        setSpeakingMinutes: (minutes) => updateActivity({ speakingMinutes: minutes }, 'english'),
+
+        setReadingPages: (pages) => updateActivity({ readingPages: pages }, 'english'),
+
+        setEnglishWords: (words) => updateActivity({ englishWords: words }, 'english'),
+
+        setEnglishSpeaking: (minutes) => updateActivity({ englishSpeaking: minutes }, 'english'),
+
+        setEnglishReading: (pages) => updateActivity({ englishReading: pages }, 'english'),
+
+        setFocusHoursToday: (hours) => {
+          const state = get()
+          const deltaMinutes = Math.round((hours - state.focusHoursToday) * 60)
+          const totalFocusHours = Math.max(0, Math.round(((state.totalFocusHours * 60 + deltaMinutes) / 60) * 10) / 10)
+          updateActivity({ focusHoursToday: hours, totalFocusHours }, 'focus')
+        },
+
+        recordFocusMinutes: (minutes) => {
+          const state = get()
+          const nextFocusHours = Math.round(((state.focusHoursToday * 60 + minutes) / 60) * 10) / 10
+          const nextTotalFocusHours = Math.round(((state.totalFocusHours * 60 + minutes) / 60) * 10) / 10
+          updateActivity({ focusHoursToday: nextFocusHours, totalFocusHours: nextTotalFocusHours }, 'focus')
+        },
+
+        setRoboticsHours: (hours) => updateActivity({ roboticsHours: hours }, 'robotics'),
+        setRoboticsGoalHours: (hours) => {
+          set({ roboticsGoalHours: hours })
+          refreshAchievements()
+        },
+
+        completeFitnessSession: () => {
+          const state = get()
+          const todayKey = getTodayKey()
+          let nextFitnessStreak = 1
+
+          if (state.fitnessLastCompletedDate === todayKey) {
+            nextFitnessStreak = state.fitnessStreak
+          } else if (state.fitnessLastCompletedDate && isYesterday(state.fitnessLastCompletedDate, todayKey)) {
+            nextFitnessStreak = state.fitnessStreak + 1
+          }
+
+          updateActivity(
+            {
+              fitnessDays: state.fitnessDays + 1,
+              fitnessStreak: nextFitnessStreak,
+              fitnessLastCompletedDate: todayKey
+            },
+            'fitness'
+          )
+        },
+
+        clearAchievementNotifications: () => set({ achievementNotifications: [] }),
+        refreshAchievements: () => refreshAchievements()
+      }
+    },
     {
-      name: 'focustracker-pro-v1',
+      name: 'productivity-os-v3',
       onRehydrateStorage: () => (state) => {
         if (state?.tasks.length) {
           nextTaskId = Math.max(...state.tasks.map((t) => t.id)) + 1
+        }
+        if (state?.events?.length) {
+          nextEventId = Math.max(...state.events.map((event) => event.id)) + 1
+        }
+        if (state?.goals?.length) {
+          nextGoalId = Math.max(...state.goals.map((goal) => goal.id)) + 1
         }
       }
     }
@@ -172,17 +676,6 @@ export function generateCalendarDays(year: number, month: number): CalendarDay[]
 
   return days
 }
-
-export const EMPTY_DAILY_CHART = [
-  { hour: '6am', value: 0 },
-  { hour: '8am', value: 0 },
-  { hour: '10am', value: 0 },
-  { hour: '12pm', value: 0 },
-  { hour: '2pm', value: 0 },
-  { hour: '4pm', value: 0 },
-  { hour: '6pm', value: 0 },
-  { hour: '8pm', value: 0 }
-]
 
 export const EMPTY_WEEKLY_CHART = [
   { day: 'Mon', focus: 0, tasks: 0 },

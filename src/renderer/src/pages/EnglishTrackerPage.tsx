@@ -9,13 +9,13 @@ import { EMPTY_ENGLISH_WEEKLY, useAppStore } from '@renderer/stores/appStore'
 
 export function EnglishTrackerPage(): JSX.Element {
 
-  const words = useAppStore((state) => state.englishWords)
-  const speaking = useAppStore((state) => state.englishSpeaking)
-  const reading = useAppStore((state) => state.englishReading)
+  const words = useAppStore((state) => state.vocabularyWords)
+  const speaking = useAppStore((state) => state.speakingMinutes)
+  const reading = useAppStore((state) => state.readingPages)
 
-  const setWords = useAppStore((state) => state.setEnglishWords)
-  const setSpeaking = useAppStore((state) => state.setEnglishSpeaking)
-  const setReading = useAppStore((state) => state.setEnglishReading)
+  const setWords = useAppStore((state) => state.setVocabularyWords)
+  const setSpeaking = useAppStore((state) => state.setSpeakingMinutes)
+  const setReading = useAppStore((state) => state.setReadingPages)
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">

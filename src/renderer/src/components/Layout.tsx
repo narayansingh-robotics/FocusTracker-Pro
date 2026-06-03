@@ -6,7 +6,9 @@ const navItems = [
   { to: '/', label: 'Dashboard', icon: '◉', end: true },
   { to: '/calendar', label: 'Calendar', icon: '▦', end: false },
   { to: '/analytics', label: 'Analytics', icon: '◧', end: false },
+  { to: '/achievements', label: 'Achievements', icon: '★', end: false },
   { to: '/cgpa', label: 'Mission 9+ CGPA', icon: '◎', end: false },
+  { to: '/goals', label: 'Goals', icon: '✔', end: false },
   { to: '/english', label: 'English Tracker', icon: '◈', end: false },
   { to: '/robotics', label: 'Robotics & AI', icon: '◆', end: false },
   { to: '/fitness', label: 'Fitness', icon: '◇', end: false },
@@ -22,11 +24,11 @@ export function Layout(): JSX.Element {
         <div className="border-b border-glass-border px-6 py-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent-blue to-accent-purple text-sm font-bold">
-              F
+              P
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-white">FocusTracker</h1>
-              <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">Pro v1.0</p>
+              <h1 className="text-sm font-bold tracking-tight text-white">Productivity OS</h1>
+              <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">v4.0</p>
             </div>
           </div>
         </div>
@@ -38,10 +40,9 @@ export function Layout(): JSX.Element {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-white/10 text-white shadow-glass'
-                    : 'text-white/40 hover:bg-white/[0.04] hover:text-white/70'
+                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${isActive
+                  ? 'bg-white/10 text-white shadow-glass'
+                  : 'text-white/40 hover:bg-white/[0.04] hover:text-white/70'
                 }`
               }
             >

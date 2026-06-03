@@ -5,14 +5,30 @@ import { StatCard } from '@renderer/components/ui/StatCard'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
 import { usePomodoroStore, formatTimer } from '@renderer/stores/pomodoroStore'
 import { useAppStore } from '@renderer/stores/appStore'
+import { useState } from 'react'
 
 export function PomodoroPage(): JSX.Element {
   const { dailyFocusGoal } = useAppStore()
-  const { mode, secondsLeft, isRunning, sessions, totalFocusToday, start, pause, reset, switchMode } = usePomodoroStore()
+  const {
+    mode,
+    secondsLeft,
+    isRunning,
+    sessions,
+    totalFocusToday,
+    focusDuration,
+    breakDuration,
+    setDurations,
+    start,
+    pause,
+    reset,
+    switchMode
+  } = usePomodoroStore()
+  const [focusInput, setFocusInput] = useState(focusDuration)
+  const [breakInput, setBreakInput] = useState(breakDuration)
   const dailyGoalMinutes = dailyFocusGoal * 60
   const progress = mode === 'focus'
-    ? ((25 * 60 - secondsLeft) / (25 * 60)) * 100
-    : ((5 * 60 - secondsLeft) / (5 * 60)) * 100
+    ? ((focusDuration * 60 - secondsLeft) / (focusDuration * 60)) * 100
+    : ((breakDuration * 60 - secondsLeft) / (breakDuration * 60)) * 100
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -26,15 +42,17 @@ export function PomodoroPage(): JSX.Element {
                 key={m}
                 type="button"
                 onClick={() => switchMode(m)}
-                className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${
-                  mode === m
-                    ? m === 'focus'
-                      ? 'bg-accent-blue/20 text-accent-blue ring-1 ring-accent-blue/30'
-                      : 'bg-accent-green/20 text-accent-green ring-1 ring-accent-green/30'
-                    : 'text-white/40 hover:text-white/70'
-                }`}
+                className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${mode === m
+                  ? m === 'focus'
+                    ? 'bg-accent-blue/20 text-accent-blue ring-1 ring-accent-blue/30'
+                    : 'bg-accent-green/20 text-accent-green ring-1 ring-accent-green/30'
+                  : 'text-white/40 hover:text-white/70'
+                  }`}
               >
-                {m === 'focus' ? '🍅 Focus (25m)' : '☕ Break (5m)'}
+                {m === 'focus'
+                  ? `🍅 Focus (${focusDuration}m)`
+                  : `☕ Break (${breakDuration}m)`
+                }
               </button>
             ))}
           </div>
@@ -56,7 +74,11 @@ export function PomodoroPage(): JSX.Element {
           <div className="mt-8 flex gap-3">
             {!isRunning ? (
               <button type="button" className="btn-primary px-8" onClick={start}>
-                {secondsLeft === (mode === 'focus' ? 25 * 60 : 5 * 60) ? 'Start' : 'Resume'}
+                {secondsLeft === (
+                  mode === 'focus'
+                    ? focusDuration * 60
+                    : breakDuration * 60
+                ) ? 'Start' : 'Resume'}
               </button>
             ) : (
               <button type="button" className="btn-ghost px-8" onClick={pause}>Pause</button>
@@ -78,7 +100,47 @@ export function PomodoroPage(): JSX.Element {
           </GlassCard>
         </div>
       </div>
+      <GlassCard>
+        <h3 className="mb-4 text-lg font-semibold text-white">
+          Timer Settings
+        </h3>
 
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-2 block text-sm text-white/50">
+              Focus Minutes
+            </label>
+
+            <input
+              type="number"
+              value={focusInput}
+              onChange={(e) => setFocusInput(Number(e.target.value))}
+              className="w-full rounded-xl bg-white/5 px-4 py-3 text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm text-white/50">
+              Break Minutes
+            </label>
+
+            <input
+              type="number"
+              value={breakInput}
+              onChange={(e) => setBreakInput(Number(e.target.value))}
+              className="w-full rounded-xl bg-white/5 px-4 py-3 text-white"
+            />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn-primary mt-4"
+          onClick={() => setDurations(focusInput, breakInput)}
+        >
+          Save Settings
+        </button>
+      </GlassCard>
       <GlassCard>
         <h3 className="mb-4 text-lg font-semibold text-white">Session History</h3>
         {sessions.length === 0 ? (

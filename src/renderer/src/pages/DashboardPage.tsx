@@ -1,18 +1,21 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { GlassCard } from '@renderer/components/ui/GlassCard'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
 import { StatCard } from '@renderer/components/ui/StatCard'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
-import { useAppStore, getGreeting, getCompletionPercent } from '@renderer/stores/appStore'
+import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
+import {
+  useAppStore,
+  getGreeting,
+  getCompletionPercent,
+  calculateCGPA,
+  type Task
+} from '@renderer/stores/appStore'
 
-const quickActions = [
-  { label: 'Start Pomodoro', to: '/pomodoro', icon: '🍅', color: 'from-red-500/20 to-orange-500/20' },
-  { label: 'View Calendar', to: '/calendar', icon: '📅', color: 'from-blue-500/20 to-cyan-500/20' },
-  { label: 'Check Analytics', to: '/analytics', icon: '📊', color: 'from-purple-500/20 to-pink-500/20' },
-  { label: 'Log Workout', to: '/fitness', icon: '💪', color: 'from-green-500/20 to-emerald-500/20' }
-]
+// quickActions removed — using explicit action handlers in UI
 
 const priorityColors = {
   high: 'bg-accent-pink/20 text-accent-pink',
@@ -27,60 +30,184 @@ export function DashboardPage(): JSX.Element {
     tasks,
     focusHoursToday,
     dailyFocusGoal,
-    streak,
+    currentStreak,
     toggleTask,
-    englishWords,
-    englishSpeaking,
-    englishReading
+    vocabularyWords,
+    speakingMinutes,
+    readingPages,
+    subjects,
+    cgpaGoal,
+    roboticsHours,
+    roboticsGoalHours,
+    achievements,
+    currentCGPA,
+    events,
+    goals,
+    addTask
   } = useAppStore()
+  const totalSessions = usePomodoroStore((state) => state.sessions.filter((s) => s.type === 'focus').length)
+  const pomodoroStart = usePomodoroStore((s) => s.start)
   const greeting = getGreeting()
   const completionPercent = getCompletionPercent(tasks)
+  const todayKey = new Date().toISOString().slice(0, 10)
+  const todaysPendingTasks = tasks.filter((task) => !task.completed && task.dueDate === todayKey)
+  const activeGoals = goals.filter((goal) => !goal.completed)
+  const upcomingEvents = events
+    .slice()
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+    .slice(0, 3)
+  const topGoals = activeGoals
+    .slice()
+    .sort((a, b) => b.progress / Math.max(a.target, 1) - a.progress / Math.max(b.target, 1))
+    .slice(0, 3)
   const completedTasks = tasks.filter((t) => t.completed).length
-  const focusScore = Math.min(
-    Math.round((focusHoursToday / dailyFocusGoal) * 100),
-    100
-  )
+  const activeCGPA = currentCGPA > 0 ? currentCGPA : calculateCGPA(subjects)
+
+  const taskCategories = ['Study', 'English', 'Robotics', 'Fitness', 'Personal'] as const
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskCategory, setNewTaskCategory] = useState<(typeof taskCategories)[number]>('Study')
+  const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('medium')
+  const [newTaskDueDate, setNewTaskDueDate] = useState(todayKey)
+  const [newTaskGoalId, setNewTaskGoalId] = useState<number | undefined>(undefined)
+
+  const handleAddTask = (): void => {
+    if (!newTaskTitle.trim()) return
+
+    addTask(newTaskTitle.trim(), newTaskCategory, newTaskPriority, newTaskDueDate, newTaskGoalId)
+    setNewTaskTitle('')
+  }
+
+  const cgpaProgress =
+    cgpaGoal > 0
+      ? Math.min((activeCGPA / cgpaGoal) * 100, 100)
+      : 0
+  const focusScore = dailyFocusGoal > 0
+    ? Math.min((focusHoursToday / dailyFocusGoal) * 100, 100)
+    : 0
+  const taskScore = tasks.length > 0
+    ? Math.round((completedTasks / tasks.length) * 100)
+    : 0
+
+  const wordsScore = Math.min(vocabularyWords, 100)
+  const speakingScore = Math.min((speakingMinutes / 60) * 100, 100)
+  const readingScore = Math.min((readingPages / 30) * 100, 100)
 
   const englishScore = Math.round(
-    (englishWords / 100) * 40 +
-    (englishSpeaking / 60) * 35 +
-    (englishReading / 35) * 25
+    (wordsScore + speakingScore + readingScore) / 3
+  )
+
+  const roboticsScore = roboticsGoalHours > 0
+    ? Math.round(Math.min((roboticsHours / roboticsGoalHours) * 100, 100))
+    : 0
+
+  const cgpaScore = cgpaGoal > 0
+    ? Math.round((activeCGPA / cgpaGoal) * 100)
+    : 0
+
+  const missionProbability = Math.round(
+    cgpaScore * 0.6 +
+    focusScore * 0.2 +
+    taskScore * 0.1 +
+    englishScore * 0.1
   )
 
   const productivityScore = Math.round(
-    completionPercent * 0.4 +
-    englishScore * 0.3 +
-    focusScore * 0.3
+    focusScore * 0.25 +
+    taskScore * 0.25 +
+    englishScore * 0.2 +
+    roboticsScore * 0.15 +
+    cgpaScore * 0.15
   )
+
+  const missionStatus =
+    missionProbability < 40
+      ? 'Danger Zone'
+      : missionProbability < 60
+        ? 'Recovering'
+        : missionProbability < 80
+          ? 'Strong Progress'
+          : 'Mission 9+ Locked In'
+
+  let rank = 'Bronze'
+
+  if (productivityScore >= 95) {
+    rank = 'Mission Legend'
+  } else if (productivityScore >= 80) {
+    rank = 'Platinum'
+  } else if (productivityScore >= 60) {
+    rank = 'Gold'
+  } else if (productivityScore >= 40) {
+    rank = 'Silver'
+  }
   let coachMessage = 'Keep building momentum today.'
+  let coachPriority = 'Balanced'
+  let coachRecommendation = 'Stay consistent and defend your streak.'
 
-  const coachTasks: string[] = []
-
-  if (completionPercent < 100) {
-    coachTasks.push('Complete remaining dashboard tasks')
-  }
-
-  if (focusScore < 100) {
-    coachTasks.push(`Reach ${dailyFocusGoal}h focus goal`)
-  }
-
-  if (englishScore < 60) {
-    coachTasks.push('Practice English for 30 minutes')
-  }
-
-  if (coachTasks.length === 0) {
-    coachTasks.push('Maintain your momentum and consistency')
-  }
-
-  if (completionPercent < 50) {
-    coachMessage = 'Focus on completing your pending tasks first.'
-  } else if (focusScore < 50) {
-    coachMessage = `Complete another focus session to reach your ${dailyFocusGoal}h goal.`
+  if (focusScore < 40) {
+    coachMessage = 'Increase Pomodoro sessions today.'
+    coachPriority = 'High Priority'
+    coachRecommendation = 'Add one focused session to build momentum.'
   } else if (englishScore < 60) {
-    coachMessage = 'Spend 20 minutes improving your English skills.'
-  } else if (streak > 0) {
-    coachMessage = `Great job! Protect your ${streak}-day streak today.`
+    coachMessage = 'Spend 20 minutes reading.'
+    coachPriority = 'Medium Priority'
+    coachRecommendation = 'Log a short English practice session.'
+  } else if (roboticsScore < 50) {
+    coachMessage = 'Complete one learning session.'
+    coachPriority = 'Medium Priority'
+    coachRecommendation = 'Spend time on Robotics/AI skill growth.'
+  } else if (cgpaScore < 80) {
+    coachMessage = 'Increase study consistency.'
+    coachPriority = 'High Priority'
+    coachRecommendation = 'Review your Mission 9+ study plan.'
+  } else if (taskScore < 70) {
+    coachMessage = 'Finish pending tasks to stay ahead.'
+    coachPriority = 'Medium Priority'
+    coachRecommendation = 'Clear your top task list before the end of today.'
   }
+
+  const coachTasks = [
+    completedTasks < tasks.length ? 'Complete your highest priority task' : 'Review your task list',
+    focusScore < 100 ? 'Finish a focus session' : 'Maintain your streak',
+    roboticsScore < 80 ? 'Work on Robotics/AI practice' : 'Keep up your Robotics flow'
+  ]
+
+  const navigate = useNavigate()
+
+  const handleAddGoalQuick = (): void => navigate('/goals')
+  const handleAddEventQuick = (): void => navigate('/calendar')
+  const handleStartFocusQuick = (): void => {
+    pomodoroStart()
+    navigate('/pomodoro')
+  }
+
+  type DeadlineItem = { type: 'task' | 'goal'; id: number; title: string; date: string }
+  const deadlinesRaw = [
+    ...tasks.filter((t) => t.dueDate).map((t) => ({ type: 'task' as const, id: t.id, title: t.title, date: t.dueDate })),
+    ...goals.filter((g) => g.deadline).map((g) => ({ type: 'goal' as const, id: g.id, title: g.title, date: g.deadline }))
+  ]
+  const deadlines = deadlinesRaw.filter((d): d is DeadlineItem => Boolean(d.date)).sort((a, b) => a.date.localeCompare(b.date))
+
+  const upcomingDeadlines = deadlines.slice(0, 5)
+
+  const daysLeft = (dateStr: string): number => {
+    const d = new Date(dateStr)
+    const now = new Date()
+    return Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+  }
+
+  const insights: string[] = []
+  // simple heuristics
+  activeGoals.forEach((g) => {
+    const remaining = Math.max(0, g.target - g.progress)
+    const dl = daysLeft(g.deadline)
+    const needPerDay = remaining / Math.max(dl, 1)
+    if (dl <= 3 && remaining > 0) insights.push(`${g.title} is close to deadline — ${remaining} units left`)
+    if (needPerDay > 1) insights.push(`${g.title} is behind schedule — needs ${needPerDay.toFixed(1)} per day`)
+  })
+  if (roboticsScore > 70) insights.push('Robotics progress improving')
+  if (englishScore >= 100) insights.push('English target achieved')
+  if (insights.length === 0) insights.push('All systems steady — keep up the momentum')
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <div>
@@ -89,11 +216,82 @@ export function DashboardPage(): JSX.Element {
           subtitle={mission || 'Set up your mission to get started.'}
         />
 
-        <div className="mt-3 inline-flex items-center rounded-full border border-green-500/20 bg-green-500/10 px-4 py-2">
-          <span className="text-sm font-semibold text-green-400">
-            Productivity Score: {productivityScore} / 100
-          </span>
+        <div className="grid gap-4 mt-4 sm:grid-cols-2 xl:grid-cols-6">
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">Focus Hours Today</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{focusHoursToday}h</h3>
+          </GlassCard>
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">Today's Sessions</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{totalSessions}</h3>
+          </GlassCard>
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">Current Streak</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{currentStreak}d</h3>
+          </GlassCard>
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">English Score</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{englishScore}%</h3>
+          </GlassCard>
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">Robotics Progress</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{roboticsScore}%</h3>
+          </GlassCard>
+          <GlassCard hover>
+            <p className="text-xs uppercase tracking-wider text-white/50">Mission Probability</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">{missionProbability}%</h3>
+            <p className="mt-2 text-xs text-white/60">{missionStatus}</p>
+          </GlassCard>
         </div>
+
+        <GlassCard hover>
+          <div className="flex items-center justify-between">
+
+            <div>
+              <p className="text-sm text-white/50">
+                Productivity Score
+              </p>
+
+              <h2 className="mt-2 text-4xl font-bold text-white">
+                {productivityScore}
+              </h2>
+
+              <p className="mt-1 text-white/60">
+                Based on focus, task, English, robotics, and CGPA progress
+              </p>
+              <p className="mt-2 text-sm font-semibold text-accent-blue">
+                Rank: {rank}
+              </p>
+            </div>
+
+            <ProgressRing
+              value={productivityScore}
+              label={`${productivityScore}%`}
+              sublabel="Overall"
+              size={120}
+            />
+
+          </div>
+        </GlassCard>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          {achievements.slice(0, 3).map((achievement) => (
+            <GlassCard key={achievement.id} hover>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-white/50">{achievement.unlocked ? 'Unlocked' : 'Progress'}</p>
+                  <h3 className="mt-2 text-xl font-semibold text-white">{achievement.title}</h3>
+                </div>
+                <div className={`h-10 w-10 rounded-full ${achievement.unlocked ? 'bg-accent-green/20 text-accent-green' : 'bg-white/10 text-white/50'} flex items-center justify-center`}>✓</div>
+              </div>
+              <p className="mt-3 text-sm text-white/60">{achievement.description}</p>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple" style={{ width: `${achievement.progress}%` }} />
+              </div>
+            </GlassCard>
+          ))}
+        </div>
+
       </div>
 
       <motion.div
@@ -106,10 +304,10 @@ export function DashboardPage(): JSX.Element {
         <div className="absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-accent-purple/10 blur-3xl" />
         <div className="relative flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-accent-blue">FocusTracker Pro v1.0</p>
+            <p className="text-sm font-medium text-accent-blue">Productivity OS v3.0</p>
             <h2 className="mt-2 text-2xl font-bold text-white">
-              {streak > 0 ? (
-                <>You're on a <span className="gradient-text">{streak}-day streak</span></>
+              {currentStreak > 0 ? (
+                <>You're on a <span className="gradient-text">{currentStreak}-day streak</span></>
               ) : (
                 <>Start your first <span className="gradient-text">focus session</span></>
               )}
@@ -127,10 +325,80 @@ export function DashboardPage(): JSX.Element {
         </div>
       </motion.div>
 
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <GlassCard hover>
+          <h3 className="mb-3 text-lg font-semibold text-white">Upcoming Deadlines</h3>
+          {upcomingDeadlines.length === 0 ? (
+            <p className="text-sm text-white/50">No upcoming deadlines.</p>
+          ) : (
+            <div className="space-y-2">
+              {upcomingDeadlines.map((d) => (
+                <div key={`${d.type}-${d.id}`} className={`rounded-2xl p-3 ${d.date < new Date().toISOString().slice(0, 10) ? 'bg-red-900/20 border border-red-400/10' : 'bg-white/5'}`}>
+                  <p className="text-sm font-semibold text-white">{d.title}</p>
+                  <p className="text-xs text-white/50">{d.type === 'task' ? 'Task due' : 'Goal deadline'} • {d.date} {d.date < new Date().toISOString().slice(0, 10) && <span className="text-xs text-red-300">(Overdue)</span>}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassCard>
+
+        <GlassCard hover>
+          <h3 className="mb-3 text-lg font-semibold text-white">Active Goals</h3>
+          {topGoals.length === 0 ? (
+            <p className="text-sm text-white/50">No active goals.</p>
+          ) : (
+            <div className="space-y-2">
+              {topGoals.map((goal) => (
+                <div key={goal.id} className="rounded-2xl bg-white/5 p-3">
+                  <p className="text-sm font-semibold text-white">{goal.title}</p>
+                  <p className="text-xs text-white/50">{Math.round((goal.progress / Math.max(goal.target, 1)) * 100)}% • {daysLeft(goal.deadline)} days left</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassCard>
+
+        <GlassCard hover>
+          <h3 className="mb-3 text-lg font-semibold text-white">Today's Agenda</h3>
+          <p className="text-sm text-white/50">Events and due tasks for today</p>
+          <div className="mt-3 space-y-2">
+            {upcomingEvents.filter(e => e.date === new Date().toISOString().slice(0, 10)).length === 0 && todaysPendingTasks.length === 0 ? (
+              <p className="text-sm text-white/50">No items for today.</p>
+            ) : (
+              <>
+                {upcomingEvents.filter(e => e.date === new Date().toISOString().slice(0, 10)).map(ev => (
+                  <div key={ev.id} className="rounded-2xl bg-white/5 p-3">
+                    <p className="text-sm font-semibold text-white">{ev.title}</p>
+                    <p className="text-xs text-white/50">{ev.time}</p>
+                  </div>
+                ))}
+                {todaysPendingTasks.map((t) => (
+                  <div key={t.id} className="rounded-2xl bg-white/5 p-3">
+                    <p className="text-sm font-semibold text-white">{t.title}</p>
+                    <p className="text-xs text-white/50">{t.category}</p>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </GlassCard>
+      </div>
+
+      <div className="mt-4">
+        <GlassCard hover>
+          <h3 className="mb-3 text-lg font-semibold text-white">Productivity Insights</h3>
+          <div className="space-y-2 text-sm text-white/60">
+            {insights.map((ins, i) => (
+              <div key={i} className="rounded-2xl bg-white/5 p-3">{ins}</div>
+            ))}
+          </div>
+        </GlassCard>
+      </div>
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Focus Hours" value={focusHoursToday} suffix="h" accent="from-accent-blue/20 to-accent-teal/20" delay={0.1} />
         <StatCard label="Completion" value={completionPercent} suffix="%" accent="from-accent-purple/20 to-accent-pink/20" delay={0.15} />
-        <StatCard label="Streak" value={streak} suffix="days" accent="from-accent-orange/20 to-accent-pink/20" delay={0.2} />
+        <StatCard label="Streak" value={currentStreak} suffix="days" accent="from-accent-orange/20 to-accent-pink/20" delay={0.2} />
         <StatCard label="Tasks Done" value={completedTasks} suffix={`/${tasks.length}`} accent="from-accent-green/20 to-accent-teal/20" delay={0.25} />
       </div>
 
@@ -142,17 +410,17 @@ export function DashboardPage(): JSX.Element {
           </p>
 
           <h3 className="mt-3 text-2xl font-bold text-white">
-            8.1 → 9.0
+            {currentCGPA.toFixed(2)} → {cgpaGoal.toFixed(1)}
           </h3>
 
           <p className="mt-1 text-sm text-white/60">
-            Progress: 72%
+            Progress: {cgpaProgress.toFixed(0)}%
           </p>
 
           <div className="mt-4 h-2 rounded-full bg-white/10">
             <div
               className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500"
-              style={{ width: '72%' }}
+              style={{ width: `${cgpaProgress}%` }}
             />
           </div>
         </GlassCard>
@@ -163,7 +431,7 @@ export function DashboardPage(): JSX.Element {
           </p>
 
           <h3 className="mt-3 text-2xl font-bold text-white">
-            3 / 10h
+            {roboticsHours} / {roboticsGoalHours}h
           </h3>
 
           <p className="mt-1 text-sm text-white/60">
@@ -181,7 +449,7 @@ export function DashboardPage(): JSX.Element {
           </h3>
 
           <p className="mt-1 text-sm text-white/60">
-            {englishWords} words • {englishSpeaking} min • {englishReading} pages
+            {vocabularyWords} words • {speakingMinutes} min • {readingPages} pages
           </p>
 
           <div className="mt-4 h-2 rounded-full bg-white/10">
@@ -212,10 +480,10 @@ export function DashboardPage(): JSX.Element {
           <div>
             <p className="text-sm text-white/50">Mission 9+ CGPA</p>
             <h2 className="mt-2 text-3xl font-bold text-white">
-              58 Days
+              {currentCGPA.toFixed(2)} / {cgpaGoal.toFixed(1)}
             </h2>
             <p className="mt-1 text-white/60">
-              Until Semester 3 Begins
+              Progress: {cgpaProgress.toFixed(0)}%
             </p>
           </div>
 
@@ -227,7 +495,7 @@ export function DashboardPage(): JSX.Element {
         <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10">
           <div
             className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple"
-            style={{ width: '73%' }}
+            style={{ width: `${cgpaProgress}%` }}
           />
         </div>
       </GlassCard>
@@ -247,9 +515,13 @@ export function DashboardPage(): JSX.Element {
               {coachMessage}
             </p>
 
-            <p className="mt-2 text-sm text-white/50">
-              Today's priority:
-            </p>
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p className="text-[11px] uppercase tracking-widest text-white/40">Priority</p>
+              <p className="mt-2 text-sm font-semibold text-white">{coachPriority}</p>
+              <p className="mt-4 text-[13px] text-white/60">{coachRecommendation}</p>
+            </div>
+
+            <p className="mt-4 text-sm text-white/50">Today's priority:</p>
 
             <ul className="mt-2 space-y-1 text-sm text-white/70">
               {coachTasks.map((task) => (
@@ -267,17 +539,67 @@ export function DashboardPage(): JSX.Element {
       </GlassCard>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <GlassCard className="lg:col-span-3" hover>
+        <GlassCard className="lg:col-span-2" hover>
           <h3 className="mb-4 text-lg font-semibold text-white">Today's Tasks</h3>
-          {tasks.length === 0 ? (
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <input
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder="Task name"
+              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/30 focus:border-accent-blue focus:outline-none"
+            />
+            <select
+              value={newTaskCategory}
+              onChange={(e) => setNewTaskCategory(e.target.value as (typeof taskCategories)[number])}
+              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+            >
+              {taskCategories.map((category) => (
+                <option key={category} value={category}>{category}</option>
+              ))}
+            </select>
+            <select
+              value={newTaskGoalId ?? ''}
+              onChange={(e) => setNewTaskGoalId(e.target.value ? Number(e.target.value) : undefined)}
+              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+            >
+              <option value="">No goal</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+            </select>
+            <select
+              value={newTaskPriority}
+              onChange={(e) => setNewTaskPriority(e.target.value as Task['priority'])}
+              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+            >
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <input
+              type="date"
+              value={newTaskDueDate}
+              onChange={(e) => setNewTaskDueDate(e.target.value)}
+              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-accent-blue focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleAddTask}
+            className="mb-4 rounded-2xl bg-accent-blue px-4 py-3 text-sm font-semibold text-white transition hover:bg-accent-blue/90"
+          >
+            Add Task
+          </button>
+
+          {todaysPendingTasks.length === 0 ? (
             <EmptyState
               icon="✓"
-              title="No tasks yet"
-              description="Add your first task from the dashboard or complete onboarding."
+              title="No tasks due today"
+              description="Tasks help you make progress toward Goals. Link tasks to a Goal to automatically advance it when completed. Use the form above to add one."
             />
           ) : (
             <div className="space-y-2">
-              {tasks.map((task, i) => (
+              {todaysPendingTasks.map((task, i) => (
                 <motion.div
                   key={task.id}
                   className="flex cursor-pointer items-center gap-3 rounded-xl border border-glass-border bg-white/[0.03] px-4 py-3"
@@ -306,24 +628,64 @@ export function DashboardPage(): JSX.Element {
           )}
         </GlassCard>
 
+        <GlassCard className="lg:col-span-1" hover>
+          <h3 className="mb-4 text-lg font-semibold text-white">Planner Summary</h3>
+          <div className="space-y-4">
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-widest text-white/50">Upcoming Events</p>
+              <p className="mt-2 text-3xl font-bold text-white">{upcomingEvents.length}</p>
+              <div className="mt-3 space-y-2">
+                {upcomingEvents.length === 0 ? (
+                  <p className="text-sm text-white/50">No events scheduled.</p>
+                ) : (
+                  upcomingEvents.map((event) => (
+                    <div key={event.id} className="rounded-2xl bg-white/5 p-3">
+                      <p className="text-sm font-semibold text-white">{event.title}</p>
+                      <p className="text-xs text-white/50">{event.date} • {event.time}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-3xl bg-white/5 p-4">
+              <p className="text-xs uppercase tracking-widest text-white/50">Active Goals</p>
+              <p className="mt-2 text-3xl font-bold text-white">{activeGoals.length}</p>
+              <div className="mt-3 space-y-2">
+                {topGoals.length === 0 ? (
+                  <p className="text-sm text-white/50">No active goals yet.</p>
+                ) : (
+                  topGoals.map((goal) => (
+                    <div key={goal.id} className="rounded-2xl bg-white/5 p-3">
+                      <p className="text-sm font-semibold text-white">{goal.title}</p>
+                      <p className="text-xs text-white/50">{Math.round((goal.progress / Math.max(goal.target, 1)) * 100)}% complete</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </GlassCard>
+
         <GlassCard className="lg:col-span-2" hover>
           <h3 className="mb-4 text-lg font-semibold text-white">Quick Actions</h3>
           <div className="grid grid-cols-2 gap-3">
-            {quickActions.map((action, i) => (
-              <Link key={action.to} to={action.to}>
-                <motion.div
-                  className={`flex flex-col items-center gap-2 rounded-xl bg-gradient-to-br ${action.color} p-4 text-center transition-transform hover:scale-[1.02]`}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.2 + i * 0.05 }}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <span className="text-2xl">{action.icon}</span>
-                  <span className="text-xs font-medium text-white/80">{action.label}</span>
-                </motion.div>
-              </Link>
-            ))}
+            <button onClick={handleAddGoalQuick} className="rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 p-4 text-left">
+              <div className="text-2xl">✔</div>
+              <div className="text-xs font-medium text-white/80 mt-2">Add Goal</div>
+            </button>
+            <button onClick={() => (document.querySelector('input[placeholder="Task name"]') as HTMLInputElement | null)?.focus?.()} className="rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 p-4 text-left">
+              <div className="text-2xl">＋</div>
+              <div className="text-xs font-medium text-white/80 mt-2">Add Task</div>
+            </button>
+            <button onClick={handleAddEventQuick} className="rounded-xl bg-gradient-to-br from-green-500/20 to-emerald-500/20 p-4 text-left">
+              <div className="text-2xl">📅</div>
+              <div className="text-xs font-medium text-white/80 mt-2">Add Event</div>
+            </button>
+            <button onClick={handleStartFocusQuick} className="rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 p-4 text-left">
+              <div className="text-2xl">🍅</div>
+              <div className="text-xs font-medium text-white/80 mt-2">Start Focus</div>
+            </button>
           </div>
         </GlassCard>
       </div>
