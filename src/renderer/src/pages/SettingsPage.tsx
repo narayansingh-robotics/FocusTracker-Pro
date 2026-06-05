@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useAppStore } from '@renderer/stores/appStore'
 import { usePomodoroStore } from '@renderer/stores/pomodoroStore'
 import { PageHeader } from '@renderer/components/ui/PageHeader'
@@ -15,9 +15,12 @@ export function SettingsPage(): JSX.Element {
     resetRobotics,
     resetGoals,
     resetCalendar,
+    resetAttendance,
+    resetAssignmentsAndExams,
     resetAll
   } = useAppStore()
   const resetPomodoroData = usePomodoroStore(state => state.resetPomodoroData)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [resetModal, setResetModal] = useState<{ isOpen: boolean; module: string; action: () => void } | null>(null)
 
@@ -32,6 +35,31 @@ export function SettingsPage(): JSX.Element {
     }
   }
 
+  const handleExport = () => {
+    const data = localStorage.getItem('productivity-os-v3')
+    const blob = new Blob([data || ''], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'focustracker-backup.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const content = event.target?.result as string
+      if (content) {
+        localStorage.setItem('productivity-os-v3', content)
+        window.location.reload()
+      }
+    }
+    reader.readAsText(file)
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <PageHeader title="Global Settings" subtitle="Manage your preferences, data, and system controls." />
@@ -41,7 +69,7 @@ export function SettingsPage(): JSX.Element {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-white/80">Theme</span>
-              <select value={settings.theme} onChange={(e) => updateSettings({ theme: e.target.value as any })} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white outline-none">
+              <select value={settings.theme} onChange={(e) => updateSettings({ theme: e.target.value as 'dark' | 'light' | 'system' })} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white outline-none">
                 <option value="dark">Dark</option>
                 <option value="light">Light</option>
                 <option value="system">System</option>
@@ -64,8 +92,11 @@ export function SettingsPage(): JSX.Element {
 
         <SectionCard title={<span className="flex items-center gap-2"><Zap size={20} className="text-accent-green" /> Data Management</span>}>
           <div className="space-y-4 text-sm">
-            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10"><Download size={18} /> Export All Data</button>
-            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10"><Upload size={18} /> Import Data</button>
+            <button onClick={handleExport} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10"><Download size={18} /> Export All Data</button>
+            <button onClick={() => fileInputRef.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-white transition-colors hover:bg-white/10">
+              <Upload size={18} /> Import Data
+              <input type="file" accept=".json" className="hidden" ref={fileInputRef} onChange={handleImport} />
+            </button>
           </div>
         </SectionCard>
 
@@ -79,7 +110,9 @@ export function SettingsPage(): JSX.Element {
             <button onClick={() => confirmReset('Robotics', resetRobotics)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Robotics</button>
             <button onClick={() => confirmReset('Goals', resetGoals)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Goals</button>
             <button onClick={() => confirmReset('Calendar', resetCalendar)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Calendar</button>
-            <button onClick={() => confirmReset('Entire App', resetAll)} className="rounded-xl border border-red-500 bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] hover:bg-red-500">Factory Reset App</button>
+            <button onClick={() => confirmReset('Attendance', resetAttendance)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Attendance</button>
+            <button onClick={() => confirmReset('Assignments & Exams', resetAssignmentsAndExams)} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 hover:bg-red-500/20">Reset Assignments & Exams</button>
+            <button onClick={() => confirmReset('Entire App', () => { resetAll(); resetPomodoroData(); })} className="rounded-xl border border-red-500 bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] hover:bg-red-500">Factory Reset App</button>
           </div>
         </SectionCard>
       </div>

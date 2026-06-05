@@ -34,7 +34,7 @@ export function RoboticsAIPage(): JSX.Element {
     addRoboticsProject,
     updateRoboticsProject,
     deleteRoboticsProject,
-    currentStreak
+    roboticsStreak
   } = useAppStore()
 
   const [showResetModal, setShowResetModal] = useState(false)
@@ -127,7 +127,7 @@ export function RoboticsAIPage(): JSX.Element {
         <StatCardPro label="Career Progress" value={`${careerProgress}%`} icon={TrendingUp} colorClass="text-blue-500" />
         <StatCardPro label="Current Level" value={currentLevel} icon={BrainCircuit} colorClass="text-purple-500" />
         <StatCardPro label="Internship Ready" value={`${internshipReadiness}%`} icon={Briefcase} colorClass="text-green-500" />
-        <StatCardPro label="Learning Streak" value={currentStreak} suffix="Days" icon={Zap} colorClass="text-orange-500" />
+        <StatCardPro label="Learning Streak" value={roboticsStreak} suffix="Days" icon={Zap} colorClass="text-orange-500" />
       </div>
 
       <SectionCard className="border-blue-500/20 bg-gradient-to-br from-blue-900/20 to-purple-900/20">

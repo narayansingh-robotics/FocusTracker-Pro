@@ -17,7 +17,8 @@ const categoryColors: Record<string, string> = {
   Exam: 'bg-red-500'
 }
 
-const getDateKey = (date: Date): string => date.toISOString().slice(0, 10)
+const pad = (n: number) => n.toString().padStart(2, '0')
+const getDateKey = (date: Date): string => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 export function CalendarPage(): JSX.Element {
   const [currentMonth, setCurrentMonth] = useState(() => new Date())
@@ -49,9 +50,13 @@ export function CalendarPage(): JSX.Element {
   const monthLabel = currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })
   const days = useMemo(() => generateCalendarDays(year, monthIndex), [year, monthIndex])
 
+  const uniqueEvents = useMemo(() => Array.from(new Map(events.map(e => [e.id, e])).values()), [events])
+
   const selectedEvents = useMemo(
-    () => events.filter((event) => event.date === selectedDate).sort((a, b) => a.time.localeCompare(b.time)),
-    [events, selectedDate]
+    () => {
+      return uniqueEvents.filter((event) => event.date === selectedDate).sort((a, b) => a.time.localeCompare(b.time))
+    },
+    [uniqueEvents, selectedDate]
   )
 
   const selectedTasks = useMemo(
@@ -74,17 +79,24 @@ export function CalendarPage(): JSX.Element {
     [previewLink, goals]
   )
 
+  const currentDateKey = getDateKey(new Date())
+  const localTime = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`
+
   const upcomingEvents = useMemo(
-    () => events
-      .slice()
-      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
-      .slice(0, 3),
-    [events]
+    () => {
+      return uniqueEvents
+        .filter(e => e.date > currentDateKey || (e.date === currentDateKey && e.time >= localTime))
+        .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+    },
+    [uniqueEvents, currentDateKey, localTime]
   )
 
-  const currentDay = new Date()
-  const currentDateKey = getDateKey(currentDay)
-  const selectedLabel = selectedDate === currentDateKey ? 'Today' : new Date(selectedDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+  const selectedLabel = selectedDate === currentDateKey
+    ? 'Today'
+    : (() => {
+      const [y, m, d] = selectedDate.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+    })();
 
   const openEventForm = (event?: Event): void => {
     if (event) {
@@ -164,7 +176,7 @@ export function CalendarPage(): JSX.Element {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <StatCardPro label="Upcoming Events" value={upcomingEvents.length} icon={CalendarIcon} colorClass="text-blue-500" />
         <StatCardPro label="Today" value={selectedTasks.length} suffix="tasks" icon={CheckCircle} colorClass="text-purple-500" />
-        <StatCardPro label="Active Days" value={new Set(events.map((event) => event.date)).size} suffix="days" icon={Clock} colorClass="text-green-500" />
+        <StatCardPro label="Active Days" value={new Set(uniqueEvents.map((event) => event.date)).size} suffix="days" icon={Clock} colorClass="text-green-500" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -189,7 +201,7 @@ export function CalendarPage(): JSX.Element {
 
           <div className="grid grid-cols-7 gap-1">
             {days.map((day, i) => {
-              const dateKey = day.isCurrentMonth ? new Date(year, monthIndex, day.date).toISOString().slice(0, 10) : ''
+              const dateKey = day.isCurrentMonth ? `${year}-${pad(monthIndex + 1)}-${pad(day.date)}` : ''
               const hasTask = tasks.some((task) => task.dueDate === dateKey)
               const hasGoal = goals.some((goal) => goal.deadline === dateKey)
               const selected = selectedDate === dateKey
@@ -207,8 +219,8 @@ export function CalendarPage(): JSX.Element {
                     }`}
                 >
                   <span className={`font-medium ${day.isToday ? 'text-accent-blue' : 'text-white/70'}`}>{day.isCurrentMonth ? day.date : ''}</span>
-                  <div className="absolute -bottom-3 flex gap-1">
-                    {events.filter(e => e.date === dateKey).slice(0, 3).map((e, idx) => (
+                  <div className="absolute bottom-2 flex w-full flex-wrap items-center justify-center gap-1 px-1">
+                    {uniqueEvents.filter(e => e.date === dateKey).slice(0, 3).map((e, idx) => (
                       <span key={idx} className={`h-1.5 w-1.5 rounded-full ${categoryColors[e.category] || 'bg-white/50'}`} />
                     ))}
                     {hasTask && day.isCurrentMonth && <span className="h-1.5 w-1.5 rounded-full bg-yellow-400" />}

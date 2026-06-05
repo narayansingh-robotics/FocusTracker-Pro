@@ -18,19 +18,29 @@ const goalTypes = [
 ] as const
 
 const formatCountdown = (deadline: string): string => {
-    const due = new Date(deadline)
-    if (Number.isNaN(due.getTime())) return 'No deadline'
+    if (!deadline) return 'No deadline'
+    const [y, m, d] = deadline.split('-').map(Number)
+    const due = new Date(y, m - 1, d)
+    due.setHours(0, 0, 0, 0)
     const now = new Date()
+    now.setHours(0, 0, 0, 0)
     const diffMs = due.getTime() - now.getTime()
-    if (diffMs <= 0) return 'Due today'
-    const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+    if (diffMs < 0) return 'Overdue'
+    if (diffMs === 0) return 'Due today'
+    const days = Math.round(diffMs / (1000 * 60 * 60 * 24))
     return `${days} day${days === 1 ? '' : 's'} left`
 }
 
 const getGoalStatus = (goal: Goal) => {
-    const deadline = new Date(goal.deadline)
-    const hasDeadline = !Number.isNaN(deadline.getTime())
-    const daysLeft = hasDeadline ? Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null
+    let daysLeft: number | null = null
+    if (goal.deadline) {
+        const [y, m, d] = goal.deadline.split('-').map(Number)
+        const due = new Date(y, m - 1, d)
+        due.setHours(0, 0, 0, 0)
+        const now = new Date()
+        now.setHours(0, 0, 0, 0)
+        daysLeft = Math.round((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    }
 
     if (goal.completed) {
         return { label: 'Completed', className: 'bg-accent-green/15 text-accent-green' }
@@ -40,12 +50,17 @@ const getGoalStatus = (goal: Goal) => {
         return { label: 'Not Started', className: 'bg-white/10 text-white/60' }
     }
 
-    if (hasDeadline && daysLeft !== null && daysLeft <= 3) {
+    if (daysLeft !== null && daysLeft <= 3 && daysLeft >= 0) {
         return { label: 'At Risk', className: 'bg-accent-orange/15 text-accent-orange' }
     }
 
     return { label: 'In Progress', className: 'bg-accent-blue/15 text-accent-blue' }
 }
+
+const localToday = (() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+})()
 
 export function GoalsPage(): JSX.Element {
     const goals = useAppStore((state) => state.goals)
@@ -63,22 +78,26 @@ export function GoalsPage(): JSX.Element {
         type: 'Academic' as Goal['type'],
         target: 10,
         progress: 0,
-        deadline: new Date().toISOString().slice(0, 10)
+        deadline: localToday
     })
 
     const activeGoals = goals.filter((goal) => !goal.completed)
     const completedGoals = goals.filter((goal) => goal.completed)
     const overdueGoals = activeGoals.filter((goal) => {
-        const deadline = new Date(goal.deadline)
-        return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now()
+        if (!goal.deadline) return false
+        const [y, m, d] = goal.deadline.split('-').map(Number)
+        const deadline = new Date(y, m - 1, d)
+        deadline.setHours(0, 0, 0, 0)
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        return deadline.getTime() < today.getTime()
     })
     const completionRate = goals.length > 0 ? Math.round((completedGoals.length / goals.length) * 100) : 0
     const nextDeadline = useMemo(() => {
         const upcoming = activeGoals
-            .map((goal) => ({ goal, date: new Date(goal.deadline) }))
-            .filter(({ date }) => !Number.isNaN(date.getTime()))
-            .sort((a, b) => a.date.getTime() - b.date.getTime())
-        return upcoming[0]?.goal
+            .filter(goal => goal.deadline)
+            .sort((a, b) => a.deadline.localeCompare(b.deadline))
+        return upcoming[0]
     }, [activeGoals])
 
     const openNewGoal = (): void => {
@@ -89,7 +108,7 @@ export function GoalsPage(): JSX.Element {
             type: 'Academic',
             target: 10,
             progress: 0,
-            deadline: new Date().toISOString().slice(0, 10)
+            deadline: localToday
         })
         setIsModalOpen(true)
     }
@@ -262,7 +281,7 @@ export function GoalsPage(): JSX.Element {
                                     type,
                                     target: 10,
                                     progress: 0,
-                                    deadline: new Date().toISOString().slice(0, 10)
+                                    deadline: localToday
                                 })
                                 setEditingGoal(null)
                                 setIsModalOpen(true)

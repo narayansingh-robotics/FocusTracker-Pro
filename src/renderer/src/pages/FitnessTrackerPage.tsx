@@ -105,7 +105,7 @@ export function FitnessTrackerPage(): JSX.Element {
     return [
       { id: 'first', title: 'First Workout', description: 'Log your first workout', unlocked: workouts.length > 0, progress: workouts.length > 0 ? 100 : 0 },
       { id: 'streak', title: '7 Day Streak', description: 'Reach a 7 day streak', unlocked: fitnessStreak >= 7, progress: Math.min(100, (fitnessStreak / 7) * 100) },
-      { id: 'hydro', title: 'Hydration Master', description: 'Hit your daily water goal', unlocked: hydrationGlasses >= hydrationTarget, progress: Math.min(100, (hydrationGlasses / hydrationTarget) * 100) },
+      { id: 'hydro', title: 'Hydration Master', description: 'Hit your daily water goal', unlocked: hydrationGlasses >= hydrationTarget, progress: Math.min(100, (hydrationGlasses / Math.max(hydrationTarget, 1)) * 100) },
       { id: 'champ', title: 'Consistency Champion', description: 'Achieve 80%+ Consistency Score', unlocked: aiInsights.score >= 80, progress: Math.min(100, (aiInsights.score / 80) * 100) }
     ]
   }, [workouts.length, fitnessStreak, hydrationGlasses, hydrationTarget, aiInsights.score])

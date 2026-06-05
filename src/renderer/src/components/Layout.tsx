@@ -12,7 +12,9 @@ const navItems = [
   { to: '/english', label: 'English Tracker', icon: '◈', end: false },
   { to: '/robotics', label: 'Robotics & AI', icon: '◆', end: false },
   { to: '/fitness', label: 'Fitness', icon: '◇', end: false },
-  { to: '/pomodoro', label: 'Pomodoro', icon: '◐', end: false }
+  { to: '/pomodoro', label: 'Pomodoro', icon: '◐', end: false },
+  { to: '/attendance', label: 'Attendance Tracker', icon: '◩', end: false },
+  { to: '/assignments', label: 'Assignments', icon: '▤', end: false }
 ]
 
 export function Layout(): JSX.Element {

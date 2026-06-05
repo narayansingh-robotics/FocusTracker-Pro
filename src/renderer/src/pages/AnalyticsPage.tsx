@@ -45,7 +45,8 @@ export function AnalyticsPage(): JSX.Element {
   const achievementCount = achievements.filter((achievement) => achievement.unlocked).length
 
   const activeCGPA = enteredCGPA > 0 ? enteredCGPA : calculateCGPA(subjects)
-  const todayKey = new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const overdueTaskCount = tasks.filter((task) => !task.completed && task.dueDate && task.dueDate < todayKey).length
   const goalLinkedTaskCount = tasks.filter((task) => task.goalId != null).length
   const orderedDeadlines = [
@@ -90,14 +91,23 @@ export function AnalyticsPage(): JSX.Element {
   )
 
   const overdueGoals = goals.filter((goal) => {
-    const deadline = new Date(goal.deadline)
-    return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now() && !goal.completed
+    if (!goal.deadline || goal.completed) return false
+    const [y, m, d] = goal.deadline.split('-').map(Number)
+    const due = new Date(y, m - 1, d)
+    due.setHours(0, 0, 0, 0)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    return due.getTime() < today.getTime()
   }).length
 
   const atRiskGoals = goals.filter((goal) => {
-    const deadline = new Date(goal.deadline)
-    if (Number.isNaN(deadline.getTime()) || goal.completed) return false
-    const daysLeft = Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    if (!goal.deadline || goal.completed) return false
+    const [y, m, d] = goal.deadline.split('-').map(Number)
+    const due = new Date(y, m - 1, d)
+    due.setHours(0, 0, 0, 0)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const daysLeft = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
     return daysLeft > 0 && daysLeft <= 3
   }).length
 

@@ -8,3 +8,4 @@ out
 *.db
 .vscode/*
 !.vscode/extensions.json
+node_modules_old/

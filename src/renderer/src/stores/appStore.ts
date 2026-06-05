@@ -106,13 +106,58 @@ export interface RoboticsProject {
   category?: string
 }
 
+export interface VocabWord {
+  id: number
+  word: string
+  translation: string
+  date: string
+  category?: string
+}
+
+export interface ReadingLog {
+  id: number
+  title: string
+  pages: number
+  date: string
+}
+
+export interface SpeakingLog {
+  id: number
+  topic: string
+  duration: number
+  date: string
+}
+
 export interface Settings {
   theme: 'dark' | 'light' | 'system'
   animations: boolean
   notifications: boolean
 }
 
-interface AppState {
+export interface AttendanceSubject {
+  id: string
+  name: string
+  total: number
+  attended: number
+}
+
+export interface Assignment {
+  id: string
+  title: string
+  subject: string
+  dueDate: string
+  priority: 'high' | 'medium' | 'low'
+  completed: boolean
+}
+
+export interface Exam {
+  id: string
+  title: string
+  subject: string
+  date: string
+}
+
+export interface AppState {
   onboardingComplete: boolean
   userName: string
   mission: string
@@ -133,6 +178,10 @@ interface AppState {
   englishWords: number
   englishSpeaking: number
   englishReading: number
+  vocabList: VocabWord[]
+  readingLogs: ReadingLog[]
+  speakingLogs: SpeakingLog[]
+  englishRoadmap: Record<string, boolean>
   roboticsHours: number
   roboticsGoalHours: number
   roboticsCourses: RoboticsCourse[]
@@ -141,6 +190,10 @@ interface AppState {
   roboticsRoadmap: Record<string, boolean>
   hasPortfolio: boolean
   hasResume: boolean
+  roboticsStreak: number
+  roboticsLongestStreak: number
+  roboticsLastActiveDate: string
+  recordRoboticsActivity: () => void
   fitnessDays: number
   fitnessStreak: number
   fitnessLastCompletedDate: string
@@ -157,6 +210,10 @@ interface AppState {
   events: Event[]
   goals: Goal[]
 
+  attendanceSubjects: AttendanceSubject[]
+  assignments: Assignment[]
+  exams: Exam[]
+
   achievements: Achievement[]
   achievementNotifications: string[]
 
@@ -168,6 +225,12 @@ interface AppState {
   setEnglishWords: (words: number) => void
   setEnglishSpeaking: (minutes: number) => void
   setEnglishReading: (pages: number) => void
+  addVocabWord: (word: string, translation: string, category?: string) => void
+  deleteVocabWord: (id: number) => void
+  addReadingLog: (title: string, pages: number) => void
+  deleteReadingLog: (id: number) => void
+  addSpeakingLog: (topic: string, duration: number) => void
+  deleteSpeakingLog: (id: number) => void
   setFocusHoursToday: (hours: number) => void
   recordFocusMinutes: (minutes: number) => void
   setRoboticsHours: (hours: number) => void
@@ -181,6 +244,7 @@ interface AppState {
   updateRoboticsProject: (id: number, status: RoboticsProject['status']) => void
   deleteRoboticsProject: (id: number) => void
   toggleRoboticsRoadmap: (milestone: string) => void
+  toggleEnglishRoadmap: (milestone: string) => void
   togglePortfolio: () => void
   toggleResume: () => void
   completeFitnessSession: () => void
@@ -214,6 +278,21 @@ interface AppState {
   incrementGoalProgress: (goalId: number, delta: number) => void
   applyFocusToGoals: (minutes: number) => void
 
+  addAttendanceSubject: (name: string, attended: number, total: number) => void
+  updateAttendanceSubject: (id: string, name: string, attended: number, total: number) => void
+  updateAttendance: (id: string, attendedDelta: number, totalDelta: number) => void
+  deleteAttendanceSubject: (id: string) => void
+  resetAttendance: () => void
+
+  addAssignment: (assignment: Omit<Assignment, 'id' | 'completed'>) => void
+  updateAssignment: (id: string, updates: Partial<Assignment>) => void
+  deleteAssignment: (id: string) => void
+  toggleAssignment: (id: string) => void
+  addExam: (exam: Omit<Exam, 'id'>) => void
+  updateExam: (id: string, updates: Partial<Exam>) => void
+  deleteExam: (id: string) => void
+  resetAssignmentsAndExams: () => void
+
   resetFitness: () => void
   resetEnglish: () => void
   resetCGPA: () => void
@@ -232,8 +311,14 @@ let nextBodyMetricId = 1
 let nextRoboticsCourseId = 1
 let nextRoboticsSkillId = 1
 let nextRoboticsProjectId = 1
+let nextVocabId = 1
+let nextReadingLogId = 1
+let nextSpeakingLogId = 1
 
-const getTodayKey = () => new Date().toISOString().slice(0, 10)
+const getTodayKey = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
 
 const isYesterday = (previous: string, current: string): boolean => {
   const prevDate = new Date(`${previous}T00:00:00Z`)
@@ -353,6 +438,46 @@ const initialAchievements: Achievement[] = [
     icon: '💪',
     unlocked: false,
     progress: 0
+  },
+  {
+    id: 'first-word',
+    title: 'First Word',
+    description: 'Learn your first vocabulary word.',
+    icon: '📝',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'fifty-words',
+    title: '50 Words',
+    description: 'Learn 50 vocabulary words.',
+    icon: '🧠',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'reading-warrior',
+    title: 'Reading Warrior',
+    description: 'Read 500 pages.',
+    icon: '📚',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'speaking-master',
+    title: 'Speaking Master',
+    description: 'Speak for 300 minutes.',
+    icon: '🗣️',
+    unlocked: false,
+    progress: 0
+  },
+  {
+    id: 'fluency-expert',
+    title: 'Fluency Expert',
+    description: 'Reach a Fluency Score of 90+.',
+    icon: '🌟',
+    unlocked: false,
+    progress: 0
   }
 ]
 
@@ -361,25 +486,40 @@ function buildAchievements(state: AppState): Achievement[] {
   const cgpaScore = state.cgpaGoal > 0 ? Math.round((activeCGPA / state.cgpaGoal) * 100) : 0
   const focusScore = state.dailyFocusGoal > 0 ? Math.min((state.focusHoursToday / state.dailyFocusGoal) * 100, 100) : 0
   const taskScore = state.tasks.length > 0 ? Math.round((state.tasks.filter((t) => t.completed).length / state.tasks.length) * 100) : 0
-  const englishScore = Math.round(
-    (Math.min(state.vocabularyWords, 100) + Math.min((state.speakingMinutes / 60) * 100, 100) + Math.min((state.readingPages / 30) * 100, 100)) / 3
-  )
+  const englishScore = calculateFluencyScore(state)
   const fitnessScore = Math.min(state.workouts.length * 10, 50) + (state.hydrationGlasses >= state.hydrationTarget ? 50 : Math.round((state.hydrationGlasses / Math.max(state.hydrationTarget, 1)) * 50))
   const goalScore = calculateGoalScore(state.goals)
   const completedGoals = state.goals.filter((goal) => goal.completed).length
-  const productivityScore = Math.round(
-    focusScore * 0.30 +
-    goalScore * 0.20 +
-    fitnessScore * 0.15 +
-    englishScore * 0.15 +
-    cgpaScore * 0.20
-  )
-  const missionProbability = Math.round(
-    cgpaScore * 0.6 +
-    focusScore * 0.2 +
-    taskScore * 0.1 +
-    englishScore * 0.1
-  )
+
+  const totalAttended = state.attendanceSubjects.reduce((acc, sub) => acc + sub.attended, 0)
+  const totalClasses = state.attendanceSubjects.reduce((acc, sub) => acc + sub.total, 0)
+  const hasAttendanceData = state.attendanceSubjects.length > 0 && totalClasses > 0
+  const attendanceScore = hasAttendanceData ? Math.round((totalAttended / totalClasses) * 100) : 0
+
+  const hasAssignmentData = state.assignments.length > 0
+  const assignmentScore = hasAssignmentData ? Math.round((state.assignments.filter((a) => a.completed).length / state.assignments.length) * 100) : 0
+
+  let prodWeight = 0
+  let prodEarned = 0
+  prodEarned += focusScore * 0.20; prodWeight += 0.20;
+  prodEarned += goalScore * 0.15; prodWeight += 0.15;
+  prodEarned += cgpaScore * 0.15; prodWeight += 0.15;
+  if (hasAttendanceData) { prodEarned += attendanceScore * 0.15; prodWeight += 0.15; }
+  if (hasAssignmentData) { prodEarned += assignmentScore * 0.15; prodWeight += 0.15; }
+  prodEarned += fitnessScore * 0.10; prodWeight += 0.10;
+  prodEarned += englishScore * 0.10; prodWeight += 0.10;
+
+  const productivityScore = prodWeight > 0 ? Math.round(prodEarned / prodWeight) : 0
+
+  let missWeight = 0
+  let missEarned = 0
+  missEarned += cgpaScore * 0.40; missWeight += 0.40;
+  if (hasAttendanceData) { missEarned += attendanceScore * 0.20; missWeight += 0.20; }
+  if (hasAssignmentData) { missEarned += assignmentScore * 0.20; missWeight += 0.20; }
+  missEarned += focusScore * 0.10; missWeight += 0.10;
+  missEarned += taskScore * 0.10; missWeight += 0.10;
+
+  const missionProbability = missWeight > 0 ? Math.round(missEarned / missWeight) : 0
 
   return [
     {
@@ -493,6 +633,46 @@ function buildAchievements(state: AppState): Achievement[] {
       icon: '💪',
       unlocked: state.fitnessStreak >= 7,
       progress: Math.min(100, Math.round((state.fitnessStreak / 7) * 100))
+    },
+    {
+      id: 'first-word',
+      title: 'First Word',
+      description: 'Learn your first vocabulary word.',
+      icon: '📝',
+      unlocked: state.vocabularyWords >= 1,
+      progress: Math.min(100, Math.round((state.vocabularyWords / 1) * 100))
+    },
+    {
+      id: 'fifty-words',
+      title: '50 Words',
+      description: 'Learn 50 vocabulary words.',
+      icon: '🧠',
+      unlocked: state.vocabularyWords >= 50,
+      progress: Math.min(100, Math.round((state.vocabularyWords / 50) * 100))
+    },
+    {
+      id: 'reading-warrior',
+      title: 'Reading Warrior',
+      description: 'Read 500 pages.',
+      icon: '📚',
+      unlocked: state.readingPages >= 500,
+      progress: Math.min(100, Math.round((state.readingPages / 500) * 100))
+    },
+    {
+      id: 'speaking-master',
+      title: 'Speaking Master',
+      description: 'Speak for 300 minutes.',
+      icon: '🗣️',
+      unlocked: state.speakingMinutes >= 300,
+      progress: Math.min(100, Math.round((state.speakingMinutes / 300) * 100))
+    },
+    {
+      id: 'fluency-expert',
+      title: 'Fluency Expert',
+      description: 'Reach a Fluency Score of 90+.',
+      icon: '🌟',
+      unlocked: englishScore >= 90,
+      progress: Math.min(100, Math.round((englishScore / 90) * 100))
     }
   ]
 }
@@ -583,6 +763,10 @@ export const useAppStore = create<AppState>()(
         englishWords: 0,
         englishSpeaking: 0,
         englishReading: 0,
+        vocabList: [],
+        readingLogs: [],
+        speakingLogs: [],
+        englishRoadmap: {},
         roboticsHours: 0,
         roboticsGoalHours: 10,
         roboticsCourses: [],
@@ -591,6 +775,9 @@ export const useAppStore = create<AppState>()(
         roboticsRoadmap: {},
         hasPortfolio: false,
         hasResume: false,
+        roboticsStreak: 0,
+        roboticsLongestStreak: 0,
+        roboticsLastActiveDate: '',
         fitnessDays: 0,
         fitnessStreak: 0,
         fitnessLastCompletedDate: '',
@@ -603,6 +790,10 @@ export const useAppStore = create<AppState>()(
         bodyMetricHistory: [],
         workouts: [],
         caloriesBurned: 0,
+
+        attendanceSubjects: [],
+        assignments: [],
+        exams: [],
 
         achievements: initialAchievements,
         achievementNotifications: [],
@@ -779,6 +970,57 @@ export const useAppStore = create<AppState>()(
 
         setEnglishReading: (pages) => updateActivity({ englishReading: pages }),
 
+        addVocabWord: (word, translation, category) => {
+          set({
+            vocabList: [...get().vocabList, { id: nextVocabId++, word, translation, date: new Date().toISOString(), category }],
+            vocabularyWords: get().vocabularyWords + 1
+          })
+          get().refreshAchievements()
+        },
+
+        deleteVocabWord: (id) => {
+          set((state) => ({
+            vocabList: state.vocabList.filter((v) => v.id !== id),
+            vocabularyWords: Math.max(0, state.vocabularyWords - 1)
+          }))
+        },
+
+        addReadingLog: (title, pages) => {
+          set({
+            readingLogs: [...get().readingLogs, { id: nextReadingLogId++, title, pages, date: new Date().toISOString() }],
+            readingPages: get().readingPages + pages
+          })
+          get().refreshAchievements()
+        },
+
+        deleteReadingLog: (id) => {
+          const log = get().readingLogs.find((r) => r.id === id)
+          if (log) {
+            set((state) => ({
+              readingLogs: state.readingLogs.filter((r) => r.id !== id),
+              readingPages: Math.max(0, state.readingPages - log.pages)
+            }))
+          }
+        },
+
+        addSpeakingLog: (topic, duration) => {
+          set({
+            speakingLogs: [...get().speakingLogs, { id: nextSpeakingLogId++, topic, duration, date: new Date().toISOString() }],
+            speakingMinutes: get().speakingMinutes + duration
+          })
+          get().refreshAchievements()
+        },
+
+        deleteSpeakingLog: (id) => {
+          const log = get().speakingLogs.find((s) => s.id === id)
+          if (log) {
+            set((state) => ({
+              speakingLogs: state.speakingLogs.filter((s) => s.id !== id),
+              speakingMinutes: Math.max(0, state.speakingMinutes - log.duration)
+            }))
+          }
+        },
+
         setFocusHoursToday: (hours) => {
           const state = get()
           const deltaMinutes = Math.round((hours - state.focusHoursToday) * 60)
@@ -793,42 +1035,88 @@ export const useAppStore = create<AppState>()(
           updateActivity({ focusHoursToday: nextFocusHours, totalFocusHours: nextTotalFocusHours })
         },
 
-        setRoboticsHours: (hours) => updateActivity({ roboticsHours: hours }),
+        recordRoboticsActivity: () => {
+          const state = get()
+          const todayKey = getTodayKey()
+          let roboticsStreak = state.roboticsStreak
+          let roboticsLongestStreak = state.roboticsLongestStreak
+
+          if (state.roboticsLastActiveDate !== todayKey) {
+            if (state.roboticsLastActiveDate && isYesterday(state.roboticsLastActiveDate, todayKey)) {
+              roboticsStreak += 1
+            } else {
+              roboticsStreak = 1
+            }
+            roboticsLongestStreak = Math.max(roboticsLongestStreak, roboticsStreak)
+            set({
+              roboticsStreak,
+              roboticsLongestStreak,
+              roboticsLastActiveDate: todayKey
+            })
+          }
+        },
+
+        setRoboticsHours: (hours) => {
+          set({ roboticsHours: hours })
+          get().refreshAchievements()
+        },
         setRoboticsGoalHours: (hours) => {
           set({ roboticsGoalHours: hours })
           refreshAchievements()
         },
 
-        addRoboticsCourse: (course) => set({
-          roboticsCourses: [...get().roboticsCourses, { ...course, id: nextRoboticsCourseId++, completed: course.progress >= 100 }]
-        }),
-        updateRoboticsCourse: (id, progress) => set({
-          roboticsCourses: get().roboticsCourses.map((c) => c.id === id ? { ...c, progress: Math.max(0, Math.min(100, progress)), completed: progress >= 100 } : c)
-        }),
+        addRoboticsCourse: (course) => {
+          set({
+            roboticsCourses: [...get().roboticsCourses, { ...course, id: nextRoboticsCourseId++, completed: course.progress >= 100 }]
+          })
+          get().recordRoboticsActivity()
+        },
+        updateRoboticsCourse: (id, progress) => {
+          set({
+            roboticsCourses: get().roboticsCourses.map((c) => c.id === id ? { ...c, progress: Math.max(0, Math.min(100, progress)), completed: progress >= 100 } : c)
+          })
+        },
         deleteRoboticsCourse: (id) => set({
           roboticsCourses: get().roboticsCourses.filter((c) => c.id !== id)
         }),
 
-        addRoboticsSkill: (skill) => set({
-          roboticsSkills: [...get().roboticsSkills, { ...skill, id: nextRoboticsSkillId++ }]
-        }),
+        addRoboticsSkill: (skill) => {
+          set({
+            roboticsSkills: [...get().roboticsSkills, { ...skill, id: nextRoboticsSkillId++ }]
+          })
+          get().recordRoboticsActivity()
+        },
         deleteRoboticsSkill: (id) => set({
           roboticsSkills: get().roboticsSkills.filter((s) => s.id !== id)
         }),
 
-        addRoboticsProject: (project) => set({
-          roboticsProjects: [...get().roboticsProjects, { ...project, id: nextRoboticsProjectId++ }]
-        }),
-        updateRoboticsProject: (id, status) => set({
-          roboticsProjects: get().roboticsProjects.map((p) => p.id === id ? { ...p, status } : p)
-        }),
+        addRoboticsProject: (project) => {
+          set({
+            roboticsProjects: [...get().roboticsProjects, { ...project, id: nextRoboticsProjectId++ }]
+          })
+          get().recordRoboticsActivity()
+        },
+        updateRoboticsProject: (id, status) => {
+          set({
+            roboticsProjects: get().roboticsProjects.map((p) => p.id === id ? { ...p, status } : p)
+          })
+        },
         deleteRoboticsProject: (id) => set({
           roboticsProjects: get().roboticsProjects.filter((p) => p.id !== id)
         }),
 
         toggleRoboticsRoadmap: (milestone) => {
           const currentRoadmap = get().roboticsRoadmap
-          set({ roboticsRoadmap: { ...currentRoadmap, [milestone]: !currentRoadmap[milestone] } })
+          const isCompleting = !currentRoadmap[milestone]
+          set({ roboticsRoadmap: { ...currentRoadmap, [milestone]: isCompleting } })
+          if (isCompleting) {
+            get().recordRoboticsActivity()
+          }
+        },
+
+        toggleEnglishRoadmap: (milestone) => {
+          const currentRoadmap = get().englishRoadmap || {}
+          set({ englishRoadmap: { ...currentRoadmap, [milestone]: !currentRoadmap[milestone] } })
         },
 
         togglePortfolio: () => set({ hasPortfolio: !get().hasPortfolio }),
@@ -895,46 +1183,130 @@ export const useAppStore = create<AppState>()(
         clearAchievementNotifications: () => set({ achievementNotifications: [] }),
         refreshAchievements: () => refreshAchievements(),
 
-        resetFitness: () => set({
-          fitnessDays: 0,
-          fitnessStreak: 0,
-          fitnessLastCompletedDate: '',
-          fitnessScore: 0,
-          hydrationGlasses: 0,
-          hydrationStreak: 0,
-          lastHydrationDate: '',
-          bodyMetrics: { weight: 0, height: 0 },
-          bodyMetricHistory: [],
-          workouts: []
-        }),
-        resetEnglish: () => set({
-          vocabularyWords: 0,
-          speakingMinutes: 0,
-          readingPages: 0,
-          englishWords: 0,
-          englishSpeaking: 0,
-          englishReading: 0
-        }),
-        resetCGPA: () => set({
-          cgpaGoal: 9.0,
-          currentCGPA: 0,
-          subjects: []
-        }),
-        resetRobotics: () => set({
-          roboticsHours: 0,
-          roboticsCourses: [],
-          roboticsSkills: [],
-          roboticsProjects: [],
-          roboticsRoadmap: {},
-          hasPortfolio: false,
-          hasResume: false
-        }),
-        resetGoals: () => set({
-          goals: []
-        }),
-        resetCalendar: () => set({
-          events: []
-        }),
+        addAttendanceSubject: (name, attended, total) => {
+          set({
+            attendanceSubjects: [...get().attendanceSubjects, { id: crypto.randomUUID(), name, attended: Math.max(0, attended), total: Math.max(0, total) }]
+          })
+        },
+        updateAttendanceSubject: (id, name, attended, total) => {
+          set({
+            attendanceSubjects: get().attendanceSubjects.map(sub =>
+              sub.id === id ? { ...sub, name, attended: Math.max(0, attended), total: Math.max(0, total) } : sub
+            )
+          })
+        },
+        updateAttendance: (id, attendedDelta, totalDelta) => {
+          set({
+            attendanceSubjects: get().attendanceSubjects.map(sub =>
+              sub.id === id
+                ? { ...sub, attended: Math.max(0, sub.attended + attendedDelta), total: Math.max(0, sub.total + totalDelta) }
+                : sub
+            )
+          })
+        },
+        deleteAttendanceSubject: (id) => {
+          set({
+            attendanceSubjects: get().attendanceSubjects.filter(sub => sub.id !== id)
+          })
+        },
+        resetAttendance: () => {
+          set({ attendanceSubjects: [] })
+          get().refreshAchievements()
+        },
+
+        addAssignment: (assignment) => {
+          set({ assignments: [...get().assignments, { ...assignment, id: crypto.randomUUID(), completed: false }] })
+        },
+        updateAssignment: (id, updates) => {
+          set({
+            assignments: get().assignments.map(a => a.id === id ? { ...a, ...updates } : a)
+          })
+        },
+        deleteAssignment: (id) => {
+          set({ assignments: get().assignments.filter(a => a.id !== id) })
+        },
+        toggleAssignment: (id) => {
+          set({ assignments: get().assignments.map(a => a.id === id ? { ...a, completed: !a.completed } : a) })
+          get().refreshAchievements()
+        },
+
+        addExam: (exam) => {
+          set({ exams: [...get().exams, { ...exam, id: crypto.randomUUID() }] })
+        },
+        updateExam: (id, updates) => {
+          set({
+            exams: get().exams.map(e => e.id === id ? { ...e, ...updates } : e)
+          })
+        },
+        deleteExam: (id) => {
+          set({ exams: get().exams.filter(e => e.id !== id) })
+        },
+        resetAssignmentsAndExams: () => {
+          set({ assignments: [], exams: [] })
+          get().refreshAchievements()
+        },
+
+        resetFitness: () => {
+          set({
+            fitnessDays: 0,
+            fitnessStreak: 0,
+            fitnessLastCompletedDate: '',
+            fitnessScore: 0,
+            hydrationGlasses: 0,
+            hydrationStreak: 0,
+            lastHydrationDate: '',
+            bodyMetrics: { weight: 0, height: 0 },
+            bodyMetricHistory: [],
+            workouts: []
+          })
+          get().refreshAchievements()
+        },
+        resetEnglish: () => {
+          set({
+            vocabularyWords: 0,
+            speakingMinutes: 0,
+            readingPages: 0,
+            englishWords: 0,
+            englishSpeaking: 0,
+            englishReading: 0,
+            vocabList: [],
+            readingLogs: [],
+            speakingLogs: [],
+            englishRoadmap: {}
+          })
+          get().refreshAchievements()
+        },
+        resetCGPA: () => {
+          set({
+            cgpaGoal: 9.0,
+            currentCGPA: 0,
+            subjects: []
+          })
+          get().refreshAchievements()
+        },
+        resetRobotics: () => {
+          set({
+            roboticsHours: 0,
+            roboticsCourses: [],
+            roboticsSkills: [],
+            roboticsProjects: [],
+            roboticsRoadmap: {},
+            hasPortfolio: false,
+            hasResume: false,
+            roboticsStreak: 0,
+            roboticsLongestStreak: 0,
+            roboticsLastActiveDate: ''
+          })
+          get().refreshAchievements()
+        },
+        resetGoals: () => {
+          set({ goals: [] })
+          get().refreshAchievements()
+        },
+        resetCalendar: () => {
+          set({ events: [] })
+          get().refreshAchievements()
+        },
         resetAll: () => {
           get().resetFitness()
           get().resetEnglish()
@@ -942,7 +1314,10 @@ export const useAppStore = create<AppState>()(
           get().resetRobotics()
           get().resetGoals()
           get().resetCalendar()
+          get().resetAttendance()
+          get().resetAssignmentsAndExams()
           set({ tasks: [], totalFocusHours: 0, focusHoursToday: 0, currentStreak: 0, longestStreak: 0 })
+          get().refreshAchievements()
         },
         updateSettings: (newSettings) => set({ settings: { ...get().settings, ...newSettings } })
       }
@@ -973,6 +1348,15 @@ export const useAppStore = create<AppState>()(
         }
         if (state?.roboticsProjects?.length) {
           nextRoboticsProjectId = Math.max(...state.roboticsProjects.map((p) => p.id)) + 1
+        }
+        if (state?.vocabList?.length) {
+          nextVocabId = Math.max(...state.vocabList.map((v) => v.id)) + 1
+        }
+        if (state?.readingLogs?.length) {
+          nextReadingLogId = Math.max(...state.readingLogs.map((r) => r.id)) + 1
+        }
+        if (state?.speakingLogs?.length) {
+          nextSpeakingLogId = Math.max(...state.speakingLogs.map((s) => s.id)) + 1
         }
       }
     }
@@ -1064,48 +1448,6 @@ export function generateCalendarDays(year: number, month: number): CalendarDay[]
   return days
 }
 
-export const EMPTY_WEEKLY_CHART = [
-  { day: 'Mon', focus: 0, tasks: 0 },
-  { day: 'Tue', focus: 0, tasks: 0 },
-  { day: 'Wed', focus: 0, tasks: 0 },
-  { day: 'Thu', focus: 0, tasks: 0 },
-  { day: 'Fri', focus: 0, tasks: 0 },
-  { day: 'Sat', focus: 0, tasks: 0 },
-  { day: 'Sun', focus: 0, tasks: 0 }
-]
-
-export const EMPTY_MONTHLY_CHART = [
-  { week: 'W1', hours: 0 },
-  { week: 'W2', hours: 0 },
-  { week: 'W3', hours: 0 },
-  { week: 'W4', hours: 0 }
-]
-
-export const EMPTY_YEARLY_CHART = [
-  { month: 'Jan', hours: 0 },
-  { month: 'Feb', hours: 0 },
-  { month: 'Mar', hours: 0 },
-  { month: 'Apr', hours: 0 },
-  { month: 'May', hours: 0 },
-  { month: 'Jun', hours: 0 },
-  { month: 'Jul', hours: 0 },
-  { month: 'Aug', hours: 0 },
-  { month: 'Sep', hours: 0 },
-  { month: 'Oct', hours: 0 },
-  { month: 'Nov', hours: 0 },
-  { month: 'Dec', hours: 0 }
-]
-
-export const EMPTY_ENGLISH_WEEKLY = [
-  { day: 'Mon', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Tue', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Wed', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Thu', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Fri', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Sat', vocab: 0, speaking: 0, reading: 0 },
-  { day: 'Sun', vocab: 0, speaking: 0, reading: 0 }
-]
-
 export const RANKS = [
   { name: 'Beginner', minXP: 0, color: 'text-gray-400', bg: 'bg-gray-400/20', border: 'border-gray-400/50' },
   { name: 'Consistent', minXP: 1000, color: 'text-amber-600', bg: 'bg-amber-600/20', border: 'border-amber-600/50' },
@@ -1124,9 +1466,18 @@ export function calculateTotalXP(state: AppState): number {
   const tasksXP = state.tasks.filter((t) => t.completed).length * 10
   const goalsXP = state.goals.filter((g) => g.completed).length * 200
   const cgpaXP = state.currentCGPA > 8 ? 1000 : (state.currentCGPA > 7 ? 500 : 0)
-  return Math.round(fitnessXP + focusXP + englishXP + roboticsXP + tasksXP + goalsXP + cgpaXP)
+  const attendanceXP = state.attendanceSubjects.reduce((sum, sub) => sum + sub.attended, 0) * 10
+  const assignmentsXP = state.assignments.filter((a) => a.completed).length * 50
+  return Math.round(fitnessXP + focusXP + englishXP + roboticsXP + tasksXP + goalsXP + cgpaXP + attendanceXP + assignmentsXP)
 }
 
 export function getCurrentRank(xp: number) {
   return [...RANKS].reverse().find((r) => xp >= r.minXP) || RANKS[0]
+}
+
+export function calculateFluencyScore(state: AppState): number {
+  const vocabScore = Math.min((state.vocabularyWords / 1000) * 100, 100) * 0.4
+  const speakingScore = Math.min((state.speakingMinutes / 600) * 100, 100) * 0.3
+  const readingScore = Math.min((state.readingPages / 500) * 100, 100) * 0.3
+  return Math.round(vocabScore + speakingScore + readingScore)
 }
