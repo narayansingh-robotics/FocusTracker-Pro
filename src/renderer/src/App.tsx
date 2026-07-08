@@ -12,6 +12,7 @@ import { FitnessTrackerPage } from '@renderer/pages/FitnessTrackerPage'
 import { PomodoroPage } from '@renderer/pages/PomodoroPage'
 import { AttendanceTrackerPage } from '@renderer/pages/AttendanceTrackerPage'
 import { AssignmentManagerPage } from '@renderer/pages/AssignmentManagerPage'
+import { SettingsPage } from '@renderer/pages/SettingsPage'
 
 export default function App(): JSX.Element {
   return (
@@ -29,6 +30,7 @@ export default function App(): JSX.Element {
         <Route path="pomodoro" element={<PomodoroPage />} />
         <Route path="attendance" element={<AttendanceTrackerPage />} />
         <Route path="assignments" element={<AssignmentManagerPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
     </Routes>
   )

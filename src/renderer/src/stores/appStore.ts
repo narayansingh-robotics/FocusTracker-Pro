@@ -182,6 +182,10 @@ export interface AppState {
   readingLogs: ReadingLog[]
   speakingLogs: SpeakingLog[]
   englishRoadmap: Record<string, boolean>
+  englishStreak: number
+  englishLongestStreak: number
+  englishLastActiveDate: string
+  recordEnglishActivity: () => void
   roboticsHours: number
   roboticsGoalHours: number
   roboticsCourses: RoboticsCourse[]
@@ -224,6 +228,7 @@ export interface AppState {
   setReadingPages: (pages: number) => void
   setEnglishWords: (words: number) => void
   setEnglishSpeaking: (minutes: number) => void
+
   setEnglishReading: (pages: number) => void
   addVocabWord: (word: string, translation: string, category?: string) => void
   deleteVocabWord: (id: number) => void
@@ -321,9 +326,12 @@ const getTodayKey = () => {
 }
 
 const isYesterday = (previous: string, current: string): boolean => {
-  const prevDate = new Date(`${previous}T00:00:00Z`)
-  const nextDay = new Date(prevDate.getTime() + 24 * 60 * 60 * 1000)
-  return nextDay.toISOString().slice(0, 10) === current
+  if (!previous || !current) return false
+  const [py, pm, pd] = previous.split('-').map(Number)
+  const prevDate = new Date(py, pm - 1, pd)
+  prevDate.setDate(prevDate.getDate() + 1)
+  const nextDayStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-${String(prevDate.getDate()).padStart(2, '0')}`
+  return nextDayStr === current
 }
 
 const initialAchievements: Achievement[] = [
@@ -767,6 +775,9 @@ export const useAppStore = create<AppState>()(
         readingLogs: [],
         speakingLogs: [],
         englishRoadmap: {},
+        englishStreak: 0,
+        englishLongestStreak: 0,
+        englishLastActiveDate: '',
         roboticsHours: 0,
         roboticsGoalHours: 10,
         roboticsCourses: [],
@@ -970,6 +981,27 @@ export const useAppStore = create<AppState>()(
 
         setEnglishReading: (pages) => updateActivity({ englishReading: pages }),
 
+        recordEnglishActivity: () => {
+          const state = get()
+          const todayKey = getTodayKey()
+          let englishStreak = state.englishStreak
+          let englishLongestStreak = state.englishLongestStreak
+
+          if (state.englishLastActiveDate !== todayKey) {
+            if (state.englishLastActiveDate && isYesterday(state.englishLastActiveDate, todayKey)) {
+              englishStreak += 1
+            } else {
+              englishStreak = 1
+            }
+            englishLongestStreak = Math.max(englishLongestStreak, englishStreak)
+            set({
+              englishStreak,
+              englishLongestStreak,
+              englishLastActiveDate: todayKey
+            })
+          }
+        },
+
         addVocabWord: (word, translation, category) => {
           set({
             vocabList: [...get().vocabList, { id: nextVocabId++, word, translation, date: new Date().toISOString(), category }],
@@ -990,6 +1022,7 @@ export const useAppStore = create<AppState>()(
             readingLogs: [...get().readingLogs, { id: nextReadingLogId++, title, pages, date: new Date().toISOString() }],
             readingPages: get().readingPages + pages
           })
+          get().recordEnglishActivity()
           get().refreshAchievements()
         },
 
@@ -1008,6 +1041,7 @@ export const useAppStore = create<AppState>()(
             speakingLogs: [...get().speakingLogs, { id: nextSpeakingLogId++, topic, duration, date: new Date().toISOString() }],
             speakingMinutes: get().speakingMinutes + duration
           })
+          get().recordEnglishActivity()
           get().refreshAchievements()
         },
 
@@ -1117,6 +1151,9 @@ export const useAppStore = create<AppState>()(
         toggleEnglishRoadmap: (milestone) => {
           const currentRoadmap = get().englishRoadmap || {}
           set({ englishRoadmap: { ...currentRoadmap, [milestone]: !currentRoadmap[milestone] } })
+          if (!currentRoadmap[milestone]) {
+            get().recordEnglishActivity()
+          }
         },
 
         togglePortfolio: () => set({ hasPortfolio: !get().hasPortfolio }),
@@ -1125,19 +1162,19 @@ export const useAppStore = create<AppState>()(
         completeFitnessSession: () => {
           const state = get()
           const todayKey = getTodayKey()
-          let nextFitnessStreak = 1
+          let fitnessStreak = state.fitnessStreak
+          let fitnessLongestStreak = state.fitnessLongestStreak
 
           if (state.fitnessLastCompletedDate === todayKey) {
-            nextFitnessStreak = state.fitnessStreak
+            // do nothing, already counted for today
           } else if (state.fitnessLastCompletedDate && isYesterday(state.fitnessLastCompletedDate, todayKey)) {
-            nextFitnessStreak = state.fitnessStreak + 1
+            fitnessStreak += 1
+          } else {
+            fitnessStreak = 1
           }
-
-          updateActivity({
-            fitnessDays: state.fitnessDays + 1,
-            fitnessStreak: nextFitnessStreak,
-            fitnessLastCompletedDate: todayKey
-          })
+          fitnessLongestStreak = Math.max(fitnessLongestStreak, fitnessStreak)
+          set({ fitnessStreak, fitnessLongestStreak, fitnessLastCompletedDate: todayKey, fitnessDays: state.fitnessDays + 1 })
+          get().refreshAchievements()
         },
 
         addWorkout: (name, category, duration, intensity, notes) => {
@@ -1274,6 +1311,7 @@ export const useAppStore = create<AppState>()(
             speakingLogs: [],
             englishRoadmap: {}
           })
+          set({ englishStreak: 0, englishLongestStreak: get().englishLongestStreak, englishLastActiveDate: '' })
           get().refreshAchievements()
         },
         resetCGPA: () => {
@@ -1325,39 +1363,18 @@ export const useAppStore = create<AppState>()(
     {
       name: 'productivity-os-v3',
       onRehydrateStorage: () => (state) => {
-        if (state?.tasks?.length) {
-          nextTaskId = Math.max(...state.tasks.map((t) => t.id)) + 1
-        }
-        if (state?.events?.length) {
-          nextEventId = Math.max(...state.events.map((event) => event.id)) + 1
-        }
-        if (state?.goals?.length) {
-          nextGoalId = Math.max(...state.goals.map((goal) => goal.id)) + 1
-        }
-        if (state?.workouts?.length) {
-          nextWorkoutId = Math.max(...state.workouts.map((w) => w.id)) + 1
-        }
-        if (state?.bodyMetricHistory?.length) {
-          nextBodyMetricId = Math.max(...state.bodyMetricHistory.map((m) => m.id)) + 1
-        }
-        if (state?.roboticsCourses?.length) {
-          nextRoboticsCourseId = Math.max(...state.roboticsCourses.map((c) => c.id)) + 1
-        }
-        if (state?.roboticsSkills?.length) {
-          nextRoboticsSkillId = Math.max(...state.roboticsSkills.map((s) => s.id)) + 1
-        }
-        if (state?.roboticsProjects?.length) {
-          nextRoboticsProjectId = Math.max(...state.roboticsProjects.map((p) => p.id)) + 1
-        }
-        if (state?.vocabList?.length) {
-          nextVocabId = Math.max(...state.vocabList.map((v) => v.id)) + 1
-        }
-        if (state?.readingLogs?.length) {
-          nextReadingLogId = Math.max(...state.readingLogs.map((r) => r.id)) + 1
-        }
-        if (state?.speakingLogs?.length) {
-          nextSpeakingLogId = Math.max(...state.speakingLogs.map((s) => s.id)) + 1
-        }
+        const maxId = (arr: { id: number }[] | undefined) => (arr?.length ? Math.max(...arr.map(i => i.id)) : 0)
+        nextTaskId = maxId(state?.tasks) + 1
+        nextEventId = maxId(state?.events) + 1
+        nextGoalId = maxId(state?.goals) + 1
+        nextWorkoutId = maxId(state?.workouts) + 1
+        nextBodyMetricId = maxId(state?.bodyMetricHistory) + 1
+        nextRoboticsCourseId = maxId(state?.roboticsCourses) + 1
+        nextRoboticsSkillId = maxId(state?.roboticsSkills) + 1
+        nextRoboticsProjectId = maxId(state?.roboticsProjects) + 1
+        nextVocabId = maxId(state?.vocabList) + 1
+        nextReadingLogId = maxId(state?.readingLogs) + 1
+        nextSpeakingLogId = maxId(state?.speakingLogs) + 1
       }
     }
   )
@@ -1386,9 +1403,16 @@ export function calculateGoalScore(goals: Goal[]): number {
 
     const targetValue = Math.max(goal.target, 1)
     const completionRatio = Math.max(0, Math.min(goal.progress / targetValue, 1))
-    const deadline = new Date(goal.deadline)
-    const isValidDeadline = !Number.isNaN(deadline.getTime())
-    const daysLeft = isValidDeadline ? Math.ceil((deadline.getTime() - now) / (1000 * 60 * 60 * 24)) : null
+
+    let daysLeft: number | null = null
+    if (goal.deadline) {
+      const [y, m, d] = goal.deadline.split('-').map(Number)
+      const due = new Date(y, m - 1, d)
+      due.setHours(0, 0, 0, 0)
+      const today = new Date(now)
+      today.setHours(0, 0, 0, 0)
+      daysLeft = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+    }
 
     const overduePenalty = typeof daysLeft === 'number' && daysLeft < 0
       ? Math.min(0.25, Math.abs(daysLeft) * 0.05)

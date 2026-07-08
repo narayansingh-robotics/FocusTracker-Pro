@@ -29,7 +29,7 @@ export function EnglishTrackerPage(): JSX.Element {
     deleteReadingLog,
     addSpeakingLog,
     deleteSpeakingLog,
-    toggleEnglishRoadmap,
+    toggleEnglishRoadmap, englishStreak,
     resetEnglish,
     currentStreak,
     achievements
@@ -58,10 +58,15 @@ export function EnglishTrackerPage(): JSX.Element {
   const completedRoadmapItems = englishRoadmap ? Object.values(englishRoadmap).filter(Boolean).length : 0
   const roadmapProgress = Math.round((completedRoadmapItems / totalRoadmapItems) * 100)
 
+  const getDateNDaysAgo = (days: number): string => {
+    const d = new Date()
+    d.setDate(d.getDate() - days)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+
   // --- Time-based Aggregations ---
-  const now = new Date()
-  const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const oneWeekAgo = getDateNDaysAgo(7)
+  const oneMonthAgo = getDateNDaysAgo(30)
 
   const weeklyVocab = vocabList.filter(v => v.date.slice(0, 10) >= oneWeekAgo).length
   const monthlyVocab = vocabList.filter(v => v.date.slice(0, 10) >= oneMonthAgo).length
@@ -174,8 +179,8 @@ export function EnglishTrackerPage(): JSX.Element {
               <h1 className="text-4xl md:text-5xl font-black text-white">{level}</h1>
               <div className="flex gap-4">
                 <div className="bg-black/20 rounded-lg px-4 py-2 border border-white/5">
-                  <p className="text-xs text-white/50 uppercase">Current Streak</p>
-                  <p className="text-xl font-bold text-orange-400">{currentStreak} <span className="text-sm">Days</span></p>
+                  <p className="text-xs text-white/50 uppercase">Learning Streak</p>
+                  <p className="text-xl font-bold text-orange-400">{englishStreak} <span className="text-sm">Days</span></p>
                 </div>
                 <div className="bg-black/20 rounded-lg px-4 py-2 border border-white/5">
                   <p className="text-xs text-white/50 uppercase">Interview Ready</p>

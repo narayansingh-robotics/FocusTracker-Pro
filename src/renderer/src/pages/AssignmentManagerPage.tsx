@@ -12,6 +12,7 @@ export function AssignmentManagerPage(): JSX.Element {
     const [showAssignmentModal, setShowAssignmentModal] = useState(false)
     const [showExamModal, setShowExamModal] = useState(false)
 
+    const [formError, setFormError] = useState('')
     const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
     const [editingExamId, setEditingExamId] = useState<string | null>(null)
 
@@ -40,7 +41,15 @@ export function AssignmentManagerPage(): JSX.Element {
         return `${diffDays} days`
     }
 
+    const isDateInPast = (dateString: string) => {
+        if (!dateString) return false
+        const now = new Date()
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        return dateString < todayStr
+    }
+
     const openAssignmentModal = (assignment?: Assignment) => {
+        setFormError('')
         if (assignment) {
             setEditingAssignmentId(assignment.id)
             setAssignmentForm({ title: assignment.title, subject: assignment.subject, dueDate: assignment.dueDate, priority: assignment.priority })
@@ -52,6 +61,7 @@ export function AssignmentManagerPage(): JSX.Element {
     }
 
     const openExamModal = (exam?: Exam) => {
+        setFormError('')
         if (exam) {
             setEditingExamId(exam.id)
             setExamForm({ title: exam.title, subject: exam.subject, date: exam.date })
@@ -63,15 +73,18 @@ export function AssignmentManagerPage(): JSX.Element {
     }
 
     const handleAddAssignment = () => {
-        if (!assignmentForm.title || !assignmentForm.dueDate) return
+        setFormError('')
+
+        if (!assignmentForm.title || !assignmentForm.dueDate) {
+            setFormError('Please fill in all required fields.')
+            return
+        }
 
         if (!editingAssignmentId) {
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
-            const [y, m, d] = assignmentForm.dueDate.split('-').map(Number)
-            const selectedDate = new Date(y, m - 1, d)
-            selectedDate.setHours(0, 0, 0, 0)
-            if (selectedDate < today) return
+            if (isDateInPast(assignmentForm.dueDate)) {
+                setFormError('Due date cannot be in the past.')
+                return
+            }
         }
 
         if (editingAssignmentId) {
@@ -85,15 +98,18 @@ export function AssignmentManagerPage(): JSX.Element {
     }
 
     const handleAddExam = () => {
-        if (!examForm.title || !examForm.date) return
+        setFormError('')
+
+        if (!examForm.title || !examForm.date) {
+            setFormError('Please fill in all required fields.')
+            return
+        }
 
         if (!editingExamId) {
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
-            const [y, m, d] = examForm.date.split('-').map(Number)
-            const selectedDate = new Date(y, m - 1, d)
-            selectedDate.setHours(0, 0, 0, 0)
-            if (selectedDate < today) return
+            if (isDateInPast(examForm.date)) {
+                setFormError('Exam date cannot be in the past.')
+                return
+            }
         }
 
         if (editingExamId) {
@@ -229,6 +245,11 @@ export function AssignmentManagerPage(): JSX.Element {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#0a0a0a] p-6 shadow-2xl">
                         <h3 className="mb-4 text-xl font-bold text-white flex items-center gap-2"><BookOpen className="text-blue-400" /> {editingAssignmentId ? 'Edit Assignment' : 'New Assignment'}</h3>
+                        {formError && (
+                            <div className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-400 border border-red-500/20">
+                                {formError}
+                            </div>
+                        )}
                         <div className="space-y-4">
                             <div>
                                 <label className="mb-1 block text-xs text-white/50 uppercase">Assignment Title</label>
@@ -241,7 +262,7 @@ export function AssignmentManagerPage(): JSX.Element {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="mb-1 block text-xs text-white/50 uppercase">Due Date</label>
-                                    <input type="date" min={!editingAssignmentId ? localToday : undefined} value={assignmentForm.dueDate} onChange={(e) => setAssignmentForm({ ...assignmentForm, dueDate: e.target.value })} className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-blue-500" />
+                                    <input type="date" value={assignmentForm.dueDate} onChange={(e) => setAssignmentForm({ ...assignmentForm, dueDate: e.target.value })} className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-blue-500" />
                                 </div>
                                 <div>
                                     <label className="mb-1 block text-xs text-white/50 uppercase">Priority</label>
@@ -266,6 +287,11 @@ export function AssignmentManagerPage(): JSX.Element {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#0a0a0a] p-6 shadow-2xl">
                         <h3 className="mb-4 text-xl font-bold text-white flex items-center gap-2"><CalendarDays className="text-purple-400" /> {editingExamId ? 'Edit Exam' : 'New Exam'}</h3>
+                        {formError && (
+                            <div className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-400 border border-red-500/20">
+                                {formError}
+                            </div>
+                        )}
                         <div className="space-y-4">
                             <div>
                                 <label className="mb-1 block text-xs text-white/50 uppercase">Exam Title</label>
@@ -277,7 +303,7 @@ export function AssignmentManagerPage(): JSX.Element {
                             </div>
                             <div>
                                 <label className="mb-1 block text-xs text-white/50 uppercase">Exam Date</label>
-                                <input type="date" min={!editingExamId ? localToday : undefined} value={examForm.date} onChange={(e) => setExamForm({ ...examForm, date: e.target.value })} className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-purple-500" />
+                                <input type="date" value={examForm.date} onChange={(e) => setExamForm({ ...examForm, date: e.target.value })} className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-purple-500" />
                             </div>
                         </div>
                         <div className="mt-8 flex gap-3">

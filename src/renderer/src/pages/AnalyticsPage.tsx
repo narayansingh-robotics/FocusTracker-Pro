@@ -200,7 +200,7 @@ export function AnalyticsPage(): JSX.Element {
     <div className="mx-auto max-w-7xl space-y-8">
       <PageHeader title="Analytics" subtitle="Deep insights into your productivity patterns." />
 
-      <p className="text-sm text-white/60">Current streak: {currentStreak} days</p>
+      <p className="text-sm text-white/60">Focus streak: {currentStreak} days</p>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCardPro label="Focus Score" value={Math.round(focusScore)} suffix="%" icon={Target} colorClass="text-blue-500" />
