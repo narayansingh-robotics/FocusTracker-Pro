@@ -1,17 +1,33 @@
 /// <reference types="vite/client" />
 
+import type { FocusSession, WeeklyFocusStat } from './types'
+
+export interface CreateFocusSessionInput {
+  title?: string
+  category?: string
+  startedAt?: string
+}
+
+export interface EndFocusSessionInput {
+  id: number
+  durationSeconds: number
+  endedAt?: string
+}
+
 export interface Api {
-  platform: NodeJS.Platform
+  platform: string
   db: {
-    query: <T = unknown>(sql: string, params?: unknown[]) => Promise<T[]>
-    run: (sql: string, params?: unknown[]) => Promise<{ lastInsertRowid?: number }>
+    getSessions: (limit?: number) => Promise<FocusSession[]>
+    createSession: (input?: CreateFocusSessionInput) => Promise<number>
+    endSession: (input: EndFocusSessionInput) => Promise<boolean>
+    getWeeklyStats: () => Promise<WeeklyFocusStat[]>
   }
 }
 
 declare global {
   interface Window {
-    api: Api
+    api?: Api
   }
 }
 
-export { }
+export {}
