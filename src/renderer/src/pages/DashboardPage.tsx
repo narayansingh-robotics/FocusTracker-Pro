@@ -1,15 +1,15 @@
 
 import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { ProgressRing } from '@renderer/components/ui/ProgressRing'
 import { useAppStore, getGreeting, calculateCGPA, calculateGoalScore, calculateTotalXP, getCurrentRank, calculateFluencyScore } from '@renderer/stores/appStore'
 import { SectionCard, StatCardPro, EmptyStateCard, ProgressCard } from '@renderer/components/ui/PremiumComponents'
-import { Target, CheckCircle, Zap, Clock, BookOpen, Cpu, Activity, Trophy, Dumbbell, UserCheck, BookMarked, CalendarDays, Calendar, BarChart, AlertTriangle, ArrowUpRight, BrainCircuit, Star, Sparkles } from 'lucide-react'
+import { Target, CheckCircle, Zap, Clock, BookOpen, Cpu, Activity, Trophy, Dumbbell, UserCheck, BookMarked, CalendarDays, Calendar, BarChart, AlertTriangle, ArrowUpRight, Star } from 'lucide-react'
 
 export function DashboardPage(): JSX.Element {
   const appState = useAppStore()
-  const { userName, tasks, focusHoursToday, dailyFocusGoal, currentStreak, subjects, cgpaGoal, currentCGPA, goals, workouts, attendanceSubjects, assignments, exams, achievements } = appState
+  const { userName, tasks, focusHoursToday, dailyFocusGoal, currentStreak, subjects, cgpaGoal, currentCGPA, goals, workouts, attendanceSubjects, assignments, exams, achievements, previousProductivityScore, recordProductivityScore } = appState
 
   const navigate = useNavigate()
 
@@ -47,7 +47,7 @@ export function DashboardPage(): JSX.Element {
   prodEarned += englishScore * 0.10; prodWeight += 0.10;
 
   const productivityScore = prodWeight > 0 ? Math.round(prodEarned / prodWeight) : 0
-  const prevProductivityScore = useAppStore(s => s.previousProductivityScore)
+  const prevProductivityScore = previousProductivityScore
   const productivityTrend = productivityScore > prevProductivityScore ? 'up' : productivityScore < prevProductivityScore ? 'down' : 'same'
 
   const productivityConfidence = Math.min(100, Math.round(prodWeight * 100))
@@ -71,6 +71,10 @@ export function DashboardPage(): JSX.Element {
 
   const now = currentTime
   const localToday = useMemo(() => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, [now])
+
+  useEffect(() => {
+    recordProductivityScore(productivityScore, localToday)
+  }, [localToday, productivityScore, recordProductivityScore])
 
   const recentActivity = useMemo(() => {
     const allActivity = [
@@ -302,6 +306,36 @@ export function DashboardPage(): JSX.Element {
           </SectionCard>
         </motion.div>
       </div>
+
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.9 }}>
+        <SectionCard title={<span className="flex items-center gap-2"><Activity className="text-blue-400" size={20} /> Recent Activity</span>}>
+          <div className="mb-4 flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
+            <span className="text-sm text-white/60">Current streak</span>
+            <span className="font-semibold text-white">{currentStreak} {currentStreak === 1 ? 'day' : 'days'}</span>
+          </div>
+          {recentActivity.length === 0 ? (
+            <EmptyStateCard icon="🌱" title="No recent activity yet" description="Complete a task, log a workout, or unlock an achievement to see it here." />
+          ) : (
+            <div className="space-y-3">
+              {recentActivity.map((activity, index) => {
+                const ActivityIcon = activity.icon
+                return (
+                  <div key={`${activity.type}-${activity.title}-${index}`} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/5 p-3">
+                    <div className="rounded-full bg-blue-500/20 p-2 text-blue-400">
+                      <ActivityIcon size={16} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white">{activity.title}</p>
+                      <p className="text-xs text-white/50">{activity.type}</p>
+                    </div>
+                    <span className="text-xs text-white/40">{activity.date.toLocaleDateString()}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </SectionCard>
+      </motion.div>
     </div>
   )
 }

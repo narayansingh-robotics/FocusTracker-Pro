@@ -31,7 +31,6 @@ export function EnglishTrackerPage(): JSX.Element {
     deleteSpeakingLog,
     toggleEnglishRoadmap, englishStreak,
     resetEnglish,
-    currentStreak,
     achievements
   } = appState
 
@@ -483,6 +482,15 @@ export function EnglishTrackerPage(): JSX.Element {
       </SectionCard>
 
       <SectionCard title={<span className="flex items-center gap-2"><BookOpen className="text-purple-400" size={20} /> Professional Roadmap System</span>}>
+        <div className="mb-8">
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <span className="text-white/60">{completedRoadmapItems} of {totalRoadmapItems} milestones complete</span>
+            <span className="font-semibold text-purple-300">{roadmapProgress}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-blue-500 transition-all duration-500" style={{ width: `${roadmapProgress}%` }} />
+          </div>
+        </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           {Object.entries(ROADMAP_CATEGORIES).map(([category, skills]) => (
             <div key={category}>

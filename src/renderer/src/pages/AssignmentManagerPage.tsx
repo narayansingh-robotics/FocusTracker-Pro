@@ -25,9 +25,6 @@ export function AssignmentManagerPage(): JSX.Element {
 
     const upcomingExams = useMemo(() => [...exams].sort((a, b) => a.date.localeCompare(b.date)), [exams])
 
-    const now = new Date()
-    const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-
     const calculateDaysRemaining = (dateString: string) => {
         if (!dateString) return ''
         const [y, m, d] = dateString.split('-').map(Number)
