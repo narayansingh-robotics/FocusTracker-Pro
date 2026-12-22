@@ -9,6 +9,11 @@ export interface FocusSession {
   created_at: string
 }
 
+export interface WeeklyFocusStat {
+  day: string
+  minutes: number
+}
+
 export interface DailyStat {
   id: number
   date: string
