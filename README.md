@@ -30,7 +30,7 @@ FocusTracker Pro is a cross-platform desktop productivity application designed f
 - **Framer Motion** — UI animation
 - **Lucide React** — icons
 
-The codebase also includes a SQLite database layer design for focus sessions, daily statistics, and settings.
+Focus sessions are stored locally in SQLite through a typed Electron IPC bridge. The renderer can only call named database operations; it does not receive raw SQL access.
 
 ## Project Structure
 
@@ -102,11 +102,10 @@ Electron Builder configuration is included for:
 
 ## Current Status
 
-FocusTracker Pro is an actively developed student project. The interface and feature modules are implemented across dashboard, planning, tracking, and analytics pages. The SQLite persistence layer is present in the codebase and is being integrated with the Electron main/preload process.
+FocusTracker Pro is an actively developed student project. The interface and feature modules are implemented across dashboard, planning, tracking, and analytics pages. Completed Pomodoro focus sessions are saved to a local SQLite database in Electron's user-data directory, and daily focus totals are updated when a session ends.
 
 ## Future Improvements
 
-- Complete and test the SQLite persistence integration
 - Add screenshots and a demo video
 - Add automated tests
 - Improve onboarding and data export/import
