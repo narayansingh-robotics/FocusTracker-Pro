@@ -3,17 +3,20 @@
   "version": "1.0.0",
   "description": "FocusTracker Pro — desktop focus tracking application",
   "main": "./out/main/index.js",
-  "author": "",
+  "author": "Narayan Singh",
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json"
+    "postinstall": "electron-builder install-app-deps",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",
+    "better-sqlite3": "^12.11.1",
     "framer-motion": "^11.18.2",
     "lucide-react": "^1.17.0",
     "react": "^18.3.1",
@@ -23,6 +26,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
