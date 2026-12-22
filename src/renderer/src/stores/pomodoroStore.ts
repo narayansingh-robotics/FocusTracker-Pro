@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useAppStore, type PomodoroSession } from '@renderer/stores/appStore'
+import { createSession, endSession } from '@renderer/lib/db'
 
 type TimerMode = 'focus' | 'break'
 
@@ -25,6 +26,13 @@ interface PomodoroState {
 const DEFAULT_FOCUS_DURATION = 25
 const DEFAULT_BREAK_DURATION = 5
 let intervalId: ReturnType<typeof setInterval> | null = null
+
+async function persistCompletedFocusSession(durationMinutes: number, completedAt: string): Promise<void> {
+  const durationSeconds = durationMinutes * 60
+  const startedAt = new Date(new Date(completedAt).getTime() - durationSeconds * 1000).toISOString()
+  const sessionId = await createSession('Pomodoro Focus Session', 'pomodoro', startedAt)
+  await endSession(sessionId, durationSeconds, completedAt)
+}
 
 export const usePomodoroStore = create<PomodoroState>((set, get) => ({
   mode: 'focus',
@@ -86,6 +94,9 @@ export const usePomodoroStore = create<PomodoroState>((set, get) => ({
         )
         // apply focus session contribution to active goals
         useAppStore.getState().applyFocusToGoals(duration)
+        void persistCompletedFocusSession(duration, newSession.completedAt).catch((error) => {
+          console.error('Failed to save Pomodoro session to the database:', error)
+        })
       }
       set({
         isRunning: false,
