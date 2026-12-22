@@ -1,7 +1,32 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'path'
+import {
+  closeDatabase,
+  createFocusSession,
+  endFocusSession,
+  getFocusSessions,
+  getWeeklyFocusStats,
+  initDatabase,
+  type CreateFocusSessionInput,
+  type EndFocusSessionInput
+} from './database'
 
 const isDev = !app.isPackaged
+let databaseHandlersRegistered = false
+
+function registerDatabaseHandlers(): void {
+  if (databaseHandlersRegistered) return
+  databaseHandlersRegistered = true
+
+  ipcMain.handle('focus-sessions:list', (_event, limit?: unknown) => getFocusSessions(limit))
+  ipcMain.handle('focus-sessions:create', (_event, input?: CreateFocusSessionInput) =>
+    createFocusSession(input ?? {})
+  )
+  ipcMain.handle('focus-sessions:end', (_event, input: EndFocusSessionInput) =>
+    endFocusSession(input)
+  )
+  ipcMain.handle('focus-stats:weekly', () => getWeeklyFocusStats())
+}
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -15,7 +40,7 @@ function createWindow(): void {
     backgroundColor: '#0f172a',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -26,14 +51,21 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    try {
+      const url = new URL(details.url)
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        void shell.openExternal(url.toString())
+      }
+    } catch {
+      // Ignore malformed external URLs.
+    }
     return { action: 'deny' }
   })
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
 
@@ -42,11 +74,18 @@ app.whenReady().then(() => {
     app.setAppUserModelId('com.focustracker.pro')
   }
 
+  const databasePath = join(app.getPath('userData'), 'data', 'focustracker.db')
+  initDatabase(databasePath)
+  registerDatabaseHandlers()
   createWindow()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  closeDatabase()
 })
 
 app.on('window-all-closed', () => {
