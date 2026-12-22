@@ -170,6 +170,9 @@ export interface AppState {
   lastActiveDate: string
   focusHoursToday: number
   totalFocusHours: number
+  previousProductivityScore: number
+  lastProductivityScore: number
+  productivityScoreDate: string
   subjects: Subject[]
 
   vocabularyWords: number
@@ -200,6 +203,7 @@ export interface AppState {
   recordRoboticsActivity: () => void
   fitnessDays: number
   fitnessStreak: number
+  fitnessLongestStreak: number
   fitnessLastCompletedDate: string
   fitnessScore: number
   hydrationGlasses: number
@@ -269,6 +273,7 @@ export interface AppState {
   setCgpaGoal: (goal: number) => void
   setCurrentCGPA: (cgpa: number) => void
   setDailyFocusGoal: (hours: number) => void
+  recordProductivityScore: (score: number, date: string) => void
   completeOnboarding: () => void
   toggleTask: (id: number) => void
   addSubject: (subject: Subject) => void
@@ -762,6 +767,9 @@ export const useAppStore = create<AppState>()(
         lastActiveDate: '',
         focusHoursToday: 0,
         totalFocusHours: 0,
+        previousProductivityScore: 0,
+        lastProductivityScore: 0,
+        productivityScoreDate: '',
         currentCGPA: 0,
         subjects: [],
 
@@ -791,6 +799,7 @@ export const useAppStore = create<AppState>()(
         roboticsLastActiveDate: '',
         fitnessDays: 0,
         fitnessStreak: 0,
+        fitnessLongestStreak: 0,
         fitnessLastCompletedDate: '',
         fitnessScore: 0,
         hydrationGlasses: 0,
@@ -890,6 +899,24 @@ export const useAppStore = create<AppState>()(
         setDailyFocusGoal: (hours) => {
           set({ dailyFocusGoal: hours })
           refreshAchievements()
+        },
+
+        recordProductivityScore: (score, date) => {
+          const state = get()
+          const normalizedScore = Math.max(0, Math.min(100, Math.round(score)))
+
+          if (state.productivityScoreDate !== date) {
+            set({
+              previousProductivityScore: state.productivityScoreDate ? state.lastProductivityScore : state.previousProductivityScore,
+              lastProductivityScore: normalizedScore,
+              productivityScoreDate: date
+            })
+            return
+          }
+
+          if (state.lastProductivityScore !== normalizedScore) {
+            set({ lastProductivityScore: normalizedScore })
+          }
         },
 
         completeOnboarding: () => set({ onboardingComplete: true }),
@@ -1166,7 +1193,7 @@ export const useAppStore = create<AppState>()(
           let fitnessLongestStreak = state.fitnessLongestStreak
 
           if (state.fitnessLastCompletedDate === todayKey) {
-            // do nothing, already counted for today
+            return
           } else if (state.fitnessLastCompletedDate && isYesterday(state.fitnessLastCompletedDate, todayKey)) {
             fitnessStreak += 1
           } else {
@@ -1287,6 +1314,7 @@ export const useAppStore = create<AppState>()(
           set({
             fitnessDays: 0,
             fitnessStreak: 0,
+            fitnessLongestStreak: 0,
             fitnessLastCompletedDate: '',
             fitnessScore: 0,
             hydrationGlasses: 0,
@@ -1354,7 +1382,7 @@ export const useAppStore = create<AppState>()(
           get().resetCalendar()
           get().resetAttendance()
           get().resetAssignmentsAndExams()
-          set({ tasks: [], totalFocusHours: 0, focusHoursToday: 0, currentStreak: 0, longestStreak: 0 })
+          set({ tasks: [], totalFocusHours: 0, focusHoursToday: 0, previousProductivityScore: 0, lastProductivityScore: 0, productivityScoreDate: '', currentStreak: 0, longestStreak: 0 })
           get().refreshAchievements()
         },
         updateSettings: (newSettings) => set({ settings: { ...get().settings, ...newSettings } })
